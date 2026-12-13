@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Clock, Loader2, MapPin, Navigation, Search, Star, X } from 'lucide-react';
 import type {
   CityProfile,
@@ -45,7 +46,11 @@ export function CitySearch({
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
 
+  const [anchorPos, setAnchorPos] = useState<{ top: number; right: number } | null>(null);
+
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const portalRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const isLightInk = env.inkTone === 'light';
@@ -53,23 +58,43 @@ export function CitySearch({
   const isQueryMode = trimmedQuery.length >= 1;
   const favouriteIds = new Set(favourites.map((f) => f.id));
 
+  const syncAnchorPosition = useCallback(() => {
+    const el = containerRef.current ?? triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setAnchorPos({
+      top: Math.max(8, rect.top),
+      right: Math.max(12, window.innerWidth - rect.right),
+    });
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
+    syncAnchorPosition();
     const onPointerDown = (e: PointerEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
+      const target = e.target as Node;
+      if (
+        containerRef.current?.contains(target) ||
+        portalRef.current?.contains(target)
+      ) {
+        return;
       }
+      setIsOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsOpen(false);
     };
+    window.addEventListener('resize', syncAnchorPosition);
+    window.addEventListener('scroll', syncAnchorPosition, true);
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
+      window.removeEventListener('resize', syncAnchorPosition);
+      window.removeEventListener('scroll', syncAnchorPosition, true);
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, syncAnchorPosition]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -107,6 +132,7 @@ export function CitySearch({
   }, [trimmedQuery, isOpen]);
 
   const handleOpen = () => {
+    syncAnchorPosition();
     setIsOpen(true);
     setLocationError(null);
     window.setTimeout(() => inputRef.current?.focus(), 20);
@@ -163,81 +189,89 @@ export function CitySearch({
     }
   };
 
-  return (
-    <div ref={containerRef} className="relative shrink-0">
-      {/* Subtle mobile backdrop when search overlay is open */}
-      {isOpen && (
-        <div
-          aria-hidden="true"
-          onClick={handleClose}
-          className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-[2px] sm:hidden"
-        />
-      )}
-
-      {!isOpen ? (
-        <button
-          type="button"
-          onClick={handleOpen}
-          className={`glass-menu relative flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-10 sm:min-h-0 sm:min-w-0 sm:px-3.5 ${
-            isLightInk
-              ? 'glass-menu-dark text-white hover:bg-white/14 focus-visible:outline-white'
-              : 'glass-menu-light text-slate-900 hover:bg-white/55 focus-visible:outline-slate-900'
-          }`}
-          aria-label="Search and discover cities worldwide"
-        >
-          <Search size={15} strokeWidth={2} aria-hidden="true" />
-          <span className="hidden min-[360px]:inline sm:hidden">Search</span>
-          <span className="hidden sm:inline">Search city</span>
-        </button>
-      ) : (
-        <div className="fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+10px)] z-[60] sm:static sm:inset-auto sm:z-auto">
-          <div
-            className={`glass-menu relative flex h-11 w-full items-center gap-2 rounded-2xl px-3.5 transition-colors sm:h-10 sm:w-[min(78vw,340px)] sm:rounded-xl sm:px-3 ${
-              isLightInk
-                ? 'glass-menu-dark text-white'
-                : 'glass-menu-light text-slate-900'
-            }`}
-          >
-            <Search size={16} className="shrink-0 opacity-70 sm:h-[15px] sm:w-[15px]" aria-hidden="true" />
-            <input
-              ref={inputRef}
-              type="search"
-              enterKeyHint="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={handleInputKeyDown}
-              placeholder="Search any city worldwide..."
-              aria-label="City search query"
-              className="w-full bg-transparent text-base outline-none placeholder:opacity-60 sm:text-sm"
+  const searchOverlay =
+    isOpen && typeof document !== 'undefined'
+      ? createPortal(
+          <div className="fixed inset-0 z-[100] pointer-events-none">
+            {/* Subtle click-away scrim (visible tint + blur on mobile, light click-away on desktop) */}
+            <div
+              aria-hidden="true"
+              onClick={handleClose}
+              className="pointer-events-auto fixed inset-0 bg-slate-950/35 backdrop-blur-[3px] sm:bg-transparent sm:backdrop-blur-none"
             />
-            {isSearching ? (
-              <Loader2 size={16} className="shrink-0 animate-spin opacity-70" aria-hidden="true" />
-            ) : (
-              <button
-                type="button"
-                onClick={handleClose}
-                aria-label="Close city search"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg opacity-75 hover:opacity-100 sm:h-6 sm:w-6 sm:rounded"
-              >
-                <X size={16} className="sm:h-3.5 sm:w-3.5" />
-              </button>
-            )}
-          </div>
 
-          <div
-            className={`glass-menu relative mt-2 w-full rounded-[20px] sm:absolute sm:right-0 sm:w-[min(90vw,380px)] ${
-              isLightInk
-                ? 'glass-menu-dark text-white'
-                : 'glass-menu-light text-slate-900'
-            }`}
-            style={{ zIndex: 60 }}
-          >
-            {/* Current Location explicit trigger */}
-            <div className="border-b border-current/10 p-2">
-              <button
-                type="button"
-                onClick={handleUseCurrentLocation}
-                disabled={isLocating}
+            <div
+              ref={portalRef}
+              className="pointer-events-auto fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+10px)] z-10 sm:inset-x-auto sm:w-[min(90vw,380px)]"
+              style={
+                anchorPos && typeof window !== 'undefined' && window.innerWidth >= 640
+                  ? { top: anchorPos.top, right: anchorPos.right }
+                  : undefined
+              }
+            >
+              <div
+                className={`glass-menu relative flex h-11 w-full items-center gap-2 rounded-2xl px-3.5 transition-colors sm:ml-auto sm:h-10 sm:w-[min(78vw,340px)] sm:rounded-xl sm:px-3 ${
+                  isLightInk ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`glass-menu-backdrop ${
+                    isLightInk ? 'glass-menu-backdrop-dark' : 'glass-menu-backdrop-light'
+                  }`}
+                />
+                <Search
+                  size={16}
+                  className="relative z-10 shrink-0 opacity-70 sm:h-[15px] sm:w-[15px]"
+                  aria-hidden="true"
+                />
+                <input
+                  ref={inputRef}
+                  type="search"
+                  enterKeyHint="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={handleInputKeyDown}
+                  placeholder="Search any city worldwide..."
+                  aria-label="City search query"
+                  className="relative z-10 w-full bg-transparent text-base outline-none placeholder:opacity-60 sm:text-sm"
+                />
+                {isSearching ? (
+                  <Loader2
+                    size={16}
+                    className="relative z-10 shrink-0 animate-spin opacity-70"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    aria-label="Close city search"
+                    className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg opacity-75 hover:opacity-100 sm:h-6 sm:w-6 sm:rounded"
+                  >
+                    <X size={16} className="sm:h-3.5 sm:w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div
+                className={`glass-menu relative mt-2 w-full rounded-[20px] ${
+                  isLightInk ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`glass-menu-backdrop ${
+                    isLightInk ? 'glass-menu-backdrop-dark' : 'glass-menu-backdrop-light'
+                  }`}
+                />
+                <div className="relative z-10 overflow-hidden rounded-[inherit]">
+                  {/* Current Location explicit trigger */}
+                  <div className="border-b border-current/10 p-2">
+                    <button
+                      type="button"
+                      onClick={handleUseCurrentLocation}
+                      disabled={isLocating}
                 className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors sm:min-h-0 sm:text-xs ${
                   isLightInk ? 'hover:bg-white/10' : 'hover:bg-slate-900/6'
                 }`}
@@ -426,9 +460,35 @@ export function CitySearch({
               </div>
             </div>
           )}
-          </div>
-        </div>
-      )}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
+  return (
+    <div ref={containerRef} className="relative shrink-0">
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={handleOpen}
+        aria-expanded={isOpen}
+        className={`glass-menu glass-menu-surface relative flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-10 sm:min-h-0 sm:min-w-0 sm:px-3.5 ${
+          isOpen ? 'opacity-0 pointer-events-none' : ''
+        } ${
+          isLightInk
+            ? 'glass-menu-dark text-white hover:bg-white/14 focus-visible:outline-white'
+            : 'glass-menu-light text-slate-900 hover:bg-white/55 focus-visible:outline-slate-900'
+        }`}
+        aria-label="Search and discover cities worldwide"
+      >
+        <Search size={15} strokeWidth={2} aria-hidden="true" />
+        <span className="hidden min-[360px]:inline sm:hidden">Search</span>
+        <span className="hidden sm:inline">Search city</span>
+      </button>
+      {searchOverlay}
     </div>
   );
 }
