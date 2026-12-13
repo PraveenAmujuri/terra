@@ -1,13 +1,20 @@
 import type { NormalizedRect } from '../cities/cityMetadata';
 import type { EnvironmentProfile } from '../weather/environmentMapper';
+import { IDENTITY_TRANSFORM, type DioramaTransform } from './dioramaMatting';
 
 interface VegetationLayerProps {
   zones: NormalizedRect[];
   env: EnvironmentProfile;
   reducedMotion: boolean;
+  transform?: DioramaTransform;
 }
 
-export function VegetationLayer({ zones, env, reducedMotion }: VegetationLayerProps) {
+export function VegetationLayer({
+  zones,
+  env,
+  reducedMotion,
+  transform = IDENTITY_TRANSFORM,
+}: VegetationLayerProps) {
   if (zones.length === 0) return null;
 
   const durationSec = Math.max(1.8, 5.4 - env.vegetationSway * 3.1);
@@ -29,10 +36,10 @@ export function VegetationLayer({ zones, env, reducedMotion }: VegetationLayerPr
           className={reducedMotion ? '' : 'terra-canopy-sway'}
           style={{
             position: 'absolute',
-            left: `${zone.x * 100}%`,
-            top: `${zone.y * 100}%`,
-            width: `${zone.w * 100}%`,
-            height: `${zone.h * 100}%`,
+            left: `${(transform.offsetX + zone.x * transform.scaleX) * 100}%`,
+            top: `${(transform.offsetY + zone.y * transform.scaleY) * 100}%`,
+            width: `${zone.w * transform.scaleX * 100}%`,
+            height: `${zone.h * transform.scaleY * 100}%`,
             borderRadius: '46%',
             background: `radial-gradient(ellipse at 45% 45%, ${leafHighlight}, transparent 72%)`,
             mixBlendMode: 'soft-light',

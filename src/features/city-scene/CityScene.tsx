@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import type { CityProfile } from '../cities/cityMetadata';
 import type { EnvironmentProfile } from '../weather/environmentMapper';
 import type { AnimationBudget } from '../atmosphere/useAnimationBudget';
-import { extractDioramaCutout, getCachedCutout } from './dioramaMatting';
+import {
+  extractDioramaCutout,
+  getCachedCutout,
+  IDENTITY_TRANSFORM,
+  type DioramaCutoutResult,
+} from './dioramaMatting';
 import { IlluminationLayer } from './IlluminationLayer';
 import { VegetationLayer } from './VegetationLayer';
 import { WaterLayer } from './WaterLayer';
@@ -16,7 +21,9 @@ interface CitySceneProps {
 
 export function CityScene({ city, env, budget, lightningFlash }: CitySceneProps) {
   const rawUrl = city.artwork.dioramaUrl;
-  const [cutoutUrl, setCutoutUrl] = useState<string>(() => getCachedCutout(rawUrl) ?? rawUrl);
+  const [cutout, setCutout] = useState<DioramaCutoutResult>(
+    () => getCachedCutout(rawUrl) ?? { url: rawUrl, transform: IDENTITY_TRANSFORM }
+  );
   const [isMatted, setIsMatted] = useState<boolean>(() => Boolean(getCachedCutout(rawUrl)));
   const [loadError, setLoadError] = useState(false);
 
@@ -24,18 +31,18 @@ export function CityScene({ city, env, budget, lightningFlash }: CitySceneProps)
     setLoadError(false);
     const cached = getCachedCutout(rawUrl);
     if (cached) {
-      setCutoutUrl(cached);
+      setCutout(cached);
       setIsMatted(true);
       return;
     }
 
-    setCutoutUrl(rawUrl);
+    setCutout({ url: rawUrl, transform: IDENTITY_TRANSFORM });
     setIsMatted(false);
 
     let cancelled = false;
-    extractDioramaCutout(rawUrl, city.artwork.latticeSkyCutoffY ?? 0.35).then((processedUrl) => {
+    extractDioramaCutout(rawUrl, city.artwork.latticeSkyCutoffY ?? 0.35).then((result) => {
       if (!cancelled) {
-        setCutoutUrl(processedUrl);
+        setCutout(result);
         setIsMatted(true);
       }
     });
@@ -54,13 +61,13 @@ export function CityScene({ city, env, budget, lightningFlash }: CitySceneProps)
 
   return (
     <div
-      className="relative mx-auto flex select-none items-center justify-center"
+      className="relative mx-auto flex w-full select-none items-center justify-center"
       style={{ zIndex: 12 }}
       aria-label={`Stationary 3D miniature diorama of ${city.name}, ${city.country}`}
     >
       {/* Stationary 1:1 miniature diorama container — no rotation, zoom, or dragging */}
       <div
-        className="relative aspect-square w-[min(88vw,500px)] sm:w-[min(74vw,580px)] lg:w-[min(56vw,640px)] xl:w-[min(54vw,710px)]"
+        className="relative aspect-square w-full max-w-[min(94vw,560px)] sm:max-w-[min(82vw,640px)] lg:max-w-[min(100%,84vh,720px)] xl:max-w-[min(100%,86vh,780px)]"
         style={{
           transition: 'opacity 600ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
@@ -78,21 +85,14 @@ export function CityScene({ city, env, budget, lightningFlash }: CitySceneProps)
           >
             <img
               key={city.id}
-              src={cutoutUrl}
+              src={cutout.url}
               alt={`Detailed 3D miniature diorama of ${city.name}, ${city.country}`}
               referrerPolicy="no-referrer"
               draggable={false}
               onError={() => setLoadError(true)}
               className="h-full w-full object-contain transition-opacity duration-500"
               style={{
-                opacity: isMatted ? 1 : 0.92,
-                // Gentle radial feather only during the brief ~20ms before alpha cutout finishes
-                maskImage: isMatted
-                  ? undefined
-                  : 'radial-gradient(circle at 50% 52%, black 52%, transparent 74%)',
-                WebkitMaskImage: isMatted
-                  ? undefined
-                  : 'radial-gradient(circle at 50% 52%, black 52%, transparent 74%)',
+                opacity: isMatted ? 1 : 0.94,
               }}
             />
 
@@ -101,17 +101,20 @@ export function CityScene({ city, env, budget, lightningFlash }: CitySceneProps)
               polygons={city.artwork.waterPolygons}
               env={env}
               budget={budget}
+              transform={cutout.transform}
             />
             <VegetationLayer
               zones={city.artwork.vegetationZones}
               env={env}
               reducedMotion={budget.reducedMotion}
+              transform={cutout.transform}
             />
             <IlluminationLayer
               hotspots={city.artwork.illuminationHotspots}
               wetRoads={city.artwork.wetRoadZones}
               env={env}
               reducedMotion={budget.reducedMotion}
+              transform={cutout.transform}
             />
           </div>
         ) : (

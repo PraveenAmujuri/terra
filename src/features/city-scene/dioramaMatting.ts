@@ -6,24 +6,43 @@
  * anti-aliased edge despill for halo-free blending over dark/night skies.
  */
 
-const cutoutCache = new Map<string, string>();
-const inflightCache = new Map<string, Promise<string>>();
+export interface DioramaTransform {
+  offsetX: number;
+  offsetY: number;
+  scaleX: number;
+  scaleY: number;
+}
 
-export function getCachedCutout(url: string): string | undefined {
+export interface DioramaCutoutResult {
+  url: string;
+  transform: DioramaTransform;
+}
+
+export const IDENTITY_TRANSFORM: DioramaTransform = {
+  offsetX: 0,
+  offsetY: 0,
+  scaleX: 1,
+  scaleY: 1,
+};
+
+const cutoutCache = new Map<string, DioramaCutoutResult>();
+const inflightCache = new Map<string, Promise<DioramaCutoutResult>>();
+
+export function getCachedCutout(url: string): DioramaCutoutResult | undefined {
   return cutoutCache.get(url);
 }
 
 export async function extractDioramaCutout(
   imageUrl: string,
   latticeSkyCutoffY = 0.35
-): Promise<string> {
+): Promise<DioramaCutoutResult> {
   const existing = cutoutCache.get(imageUrl);
   if (existing) return existing;
 
   const inflight = inflightCache.get(imageUrl);
   if (inflight) return inflight;
 
-  const job = new Promise<string>((resolve) => {
+  const job = new Promise<DioramaCutoutResult>((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.referrerPolicy = 'no-referrer';
@@ -40,7 +59,7 @@ export async function extractDioramaCutout(
         canvas.height = h;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) {
-          resolve(imageUrl);
+          resolve({ url: imageUrl, transform: IDENTITY_TRANSFORM });
           return;
         }
 
@@ -48,27 +67,41 @@ export async function extractDioramaCutout(
         const imageData = ctx.getImageData(0, 0, w, h);
         const data = imageData.data;
 
-        // Sample average backdrop RGB from the 4 corners (inset by 4px)
+        // Sample average backdrop RGB from sky-blue corners & top edge
         const sampleCoords = [
           [4, 4],
           [w - 5, 4],
           [4, h - 5],
           [w - 5, h - 5],
+          [Math.floor(w * 0.25), 4],
           [Math.floor(w * 0.5), 4],
-          [4, Math.floor(h * 0.25)],
+          [Math.floor(w * 0.75), 4],
         ];
         let bgR = 0;
         let bgG = 0;
         let bgB = 0;
+        let skySamples = 0;
         for (const [sx, sy] of sampleCoords) {
           const i = (sy * w + sx) * 4;
-          bgR += data[i];
-          bgG += data[i + 1];
-          bgB += data[i + 2];
+          const sr = data[i];
+          const sg = data[i + 1];
+          const sb = data[i + 2];
+          if (data[i + 3] > 200 && sb > sr + 10 && sb > 160) {
+            bgR += sr;
+            bgG += sg;
+            bgB += sb;
+            skySamples++;
+          }
         }
-        bgR /= sampleCoords.length;
-        bgG /= sampleCoords.length;
-        bgB /= sampleCoords.length;
+        if (skySamples > 0) {
+          bgR /= skySamples;
+          bgG /= skySamples;
+          bgB /= skySamples;
+        } else {
+          bgR = 203;
+          bgG = 224;
+          bgB = 247;
+        }
 
         const total = w * h;
         const bgMask = new Uint8Array(total);
@@ -78,6 +111,10 @@ export async function extractDioramaCutout(
 
         const isBackgroundCandidate = (idx: number, x: number, y: number): boolean => {
           const p = idx * 4;
+          if (data[p + 3] < 24) {
+            return true;
+          }
+
           const r = data[p];
           const g = data[p + 1];
           const b = data[p + 2];
@@ -87,21 +124,20 @@ export async function extractDioramaCutout(
           const db = b - bgB;
           const dist = Math.sqrt(dr * dr + dg * dg + db * db);
 
-          // Primary uniform sky-blue backdrop match
-          if (dist < 38 && b > r + 10) {
+          // Primary studio sky-blue backdrop match (accommodates subtle top-to-bottom gradient)
+          if (dist < 44 && b > r + 10) {
             return true;
           }
 
           // Soft blue-tinted studio ground cast shadow on the lower-right backdrop
-          // Strict periwinkle-blue signature (b > g > r, b - g >= 16, b - r >= 30, bright enough to never touch stone/water)
           if (
-            x > w * 0.48 &&
-            y > h * 0.42 &&
-            b > g + 15 &&
-            b > r + 32 &&
-            g > r + 12 &&
-            r > 110 &&
-            b > 175
+            x > w * 0.45 &&
+            y > h * 0.44 &&
+            b > g + 14 &&
+            b > r + 30 &&
+            g > r + 10 &&
+            r > 82 &&
+            b > 162
           ) {
             return true;
           }
@@ -151,13 +187,18 @@ export async function extractDioramaCutout(
             const g = data[p + 1];
             const b = data[p + 2];
             const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
-            if (dist < 24 && b > r + 14) {
+            if (dist < 34 && b > r + 14 && b > g + 5) {
               bgMask[idx] = 1;
             }
           }
         }
 
-        // Apply transparency to background mask and smooth 2px anti-aliased fringe despill
+        // Apply transparency to background mask, edge despill, and compute opaque bounds
+        let minX = w;
+        let maxX = -1;
+        let minY = h;
+        let maxY = -1;
+
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
             const idx = y * w + x;
@@ -188,8 +229,8 @@ export async function extractDioramaCutout(
               const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
 
               // Smooth alpha feather on sky-blended edge pixels
-              if (dist < 62 && b > r + 8) {
-                const factor = Math.max(0, Math.min(1, (dist - 22) / 40));
+              if (dist < 66 && b > r + 8) {
+                const factor = Math.max(0, Math.min(1, (dist - 22) / 44));
                 data[p + 3] = Math.round(255 * factor);
               } else if (bgNeighbors >= 4) {
                 data[p + 3] = 215;
@@ -201,32 +242,94 @@ export async function extractDioramaCutout(
                 data[p + 2] = Math.round(b * 0.45 + neutralCap * 0.55);
               }
             }
+
+            if (data[p + 3] > 48) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
           }
         }
 
         ctx.putImageData(imageData, 0, 0);
 
-        canvas.toBlob(
+        // Re-frame the matted island into a crisp 1024x1024 transparent PNG so every city
+        // fills the stage generously with balanced breathing room on all sides
+        let outputCanvas: HTMLCanvasElement = canvas;
+        let transform: DioramaTransform = IDENTITY_TRANSFORM;
+
+        if (maxX >= minX && maxY >= minY) {
+          const finalDim = maxDim;
+          const marginLeft = Math.round(finalDim * 0.045);
+          const marginRight = Math.round(finalDim * 0.045);
+          const marginTop = Math.round(finalDim * 0.04);
+          const marginBottom = Math.round(finalDim * 0.045);
+
+          const availW = finalDim - marginLeft - marginRight;
+          const availH = finalDim - marginTop - marginBottom;
+          const islandW = maxX - minX + 1;
+          const islandH = maxY - minY + 1;
+
+          const fitScale = Math.min(1.25, availW / islandW, availH / islandH);
+          const scaledW = islandW * fitScale;
+          const scaledH = islandH * fitScale;
+
+          const drawBoxX = marginLeft + (availW - scaledW) * 0.5;
+          const drawBoxY = marginTop + (availH - scaledH) * 0.5;
+
+          const reframedCanvas = document.createElement('canvas');
+          reframedCanvas.width = finalDim;
+          reframedCanvas.height = finalDim;
+          const reframedCtx = reframedCanvas.getContext('2d');
+
+          if (reframedCtx) {
+            reframedCtx.imageSmoothingEnabled = true;
+            reframedCtx.imageSmoothingQuality = 'high';
+            reframedCtx.drawImage(
+              canvas,
+              minX,
+              minY,
+              islandW,
+              islandH,
+              drawBoxX,
+              drawBoxY,
+              scaledW,
+              scaledH
+            );
+            outputCanvas = reframedCanvas;
+            transform = {
+              offsetX: (drawBoxX - minX * fitScale) / finalDim,
+              offsetY: (drawBoxY - minY * fitScale) / finalDim,
+              scaleX: (w * fitScale) / finalDim,
+              scaleY: (h * fitScale) / finalDim,
+            };
+          }
+        }
+
+        outputCanvas.toBlob(
           (blob) => {
             if (blob) {
               const objectUrl = URL.createObjectURL(blob);
-              cutoutCache.set(imageUrl, objectUrl);
-              resolve(objectUrl);
+              const result: DioramaCutoutResult = { url: objectUrl, transform };
+              cutoutCache.set(imageUrl, result);
+              resolve(result);
             } else {
-              const fallbackDataUrl = canvas.toDataURL('image/png');
-              cutoutCache.set(imageUrl, fallbackDataUrl);
-              resolve(fallbackDataUrl);
+              const fallbackDataUrl = outputCanvas.toDataURL('image/png');
+              const result: DioramaCutoutResult = { url: fallbackDataUrl, transform };
+              cutoutCache.set(imageUrl, result);
+              resolve(result);
             }
           },
           'image/png'
         );
       } catch {
-        resolve(imageUrl);
+        resolve({ url: imageUrl, transform: IDENTITY_TRANSFORM });
       }
     };
 
     img.onerror = () => {
-      resolve(imageUrl);
+      resolve({ url: imageUrl, transform: IDENTITY_TRANSFORM });
     };
 
     img.src = imageUrl;

@@ -1,12 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { Point2D } from '../cities/cityMetadata';
 import type { EnvironmentProfile } from '../weather/environmentMapper';
 import type { AnimationBudget } from '../atmosphere/useAnimationBudget';
+import { IDENTITY_TRANSFORM, type DioramaTransform } from './dioramaMatting';
 
 interface WaterLayerProps {
   polygons: Point2D[][];
   env: EnvironmentProfile;
   budget: AnimationBudget;
+  transform?: DioramaTransform;
 }
 
 interface Ripple {
@@ -59,12 +61,28 @@ function samplePointInPolygons(polygons: Point2D[][]): Point2D | null {
   return { x: (minX + maxX) * 0.5, y: (minY + maxY) * 0.5 };
 }
 
-export function WaterLayer({ polygons, env, budget }: WaterLayerProps) {
+export function WaterLayer({
+  polygons,
+  env,
+  budget,
+  transform = IDENTITY_TRANSFORM,
+}: WaterLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const mappedPolygons = useMemo(
+    () =>
+      polygons.map((poly) =>
+        poly.map((p) => ({
+          x: transform.offsetX + p.x * transform.scaleX,
+          y: transform.offsetY + p.y * transform.scaleY,
+        }))
+      ),
+    [polygons, transform.offsetX, transform.offsetY, transform.scaleX, transform.scaleY]
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || polygons.length === 0) return;
+    if (!canvas || mappedPolygons.length === 0) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -74,7 +92,7 @@ export function WaterLayer({ polygons, env, budget }: WaterLayerProps) {
 
     const shimmers: ShimmerStreak[] = [];
     for (let i = 0; i < 34; i++) {
-      const pt = samplePointInPolygons(polygons);
+      const pt = samplePointInPolygons(mappedPolygons);
       if (pt) {
         shimmers.push({
           x: pt.x * size,
@@ -96,7 +114,7 @@ export function WaterLayer({ polygons, env, budget }: WaterLayerProps) {
 
       // Clip strictly to real water polygons
       ctx.beginPath();
-      for (const poly of polygons) {
+      for (const poly of mappedPolygons) {
         if (poly.length < 3) continue;
         ctx.moveTo(poly[0].x * size, poly[0].y * size);
         for (let i = 1; i < poly.length; i++) {
@@ -138,7 +156,7 @@ export function WaterLayer({ polygons, env, budget }: WaterLayerProps) {
         spawnAccumulator += dtSec * (12 + env.waterSplashRate * 28) * budget.densityScale;
         while (spawnAccumulator >= 1) {
           spawnAccumulator -= 1;
-          const pt = samplePointInPolygons(polygons);
+          const pt = samplePointInPolygons(mappedPolygons);
           if (pt && ripples.length < 55) {
             ripples.push({
               x: pt.x * size,
@@ -196,7 +214,7 @@ export function WaterLayer({ polygons, env, budget }: WaterLayerProps) {
     rafId = requestAnimationFrame(tick);
 
     return () => cancelAnimationFrame(rafId);
-  }, [polygons, env.isDay, env.category, env.waterTurbulence, env.waterSplashRate, budget.shouldAnimate, budget.densityScale]);
+  }, [mappedPolygons, env.isDay, env.category, env.waterTurbulence, env.waterSplashRate, budget.shouldAnimate, budget.densityScale]);
 
   if (polygons.length === 0) return null;
 

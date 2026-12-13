@@ -124,11 +124,16 @@ export function WeatherHUD({
   return (
     <section
       aria-label={`Weather details for ${city.name}`}
-      className={`flex flex-col justify-between transition-colors duration-700 ${
+      className={`flex flex-col justify-between bg-transparent transition-colors duration-700 ${
         isLightInk ? 'text-white' : 'text-slate-900'
       }`}
+      style={{
+        textShadow: isLightInk
+          ? '0 2px 18px rgba(6, 12, 26, 0.36)'
+          : '0 1px 16px rgba(255, 255, 255, 0.35)',
+      }}
     >
-      <div>
+      <div className="min-w-0 max-w-full lg:pr-1">
         {/* Editorial atlas kicker — cleanly distinguishes Live Observation vs Forecast Period */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium tracking-wide opacity-75">
           <span>Living Weather Atlas</span>
@@ -239,10 +244,15 @@ export function WeatherHUD({
       <div className="mt-6 lg:mt-10">
         {error && !current ? (
           <div
-            className="rounded-xl border p-4 backdrop-blur-md"
+            className="p-4"
             style={{
-              backgroundColor: env.surfaceBg,
-              borderColor: env.surfaceBorder,
+              background: env.surfaceBg,
+              backdropFilter: 'blur(24px) saturate(140%)',
+              WebkitBackdropFilter: 'blur(24px) saturate(140%)',
+              border: `1px solid ${env.surfaceBorder}`,
+              borderRadius: '18px',
+              boxShadow: env.surfaceShadow,
+              textShadow: 'none',
             }}
           >
             <p className="text-sm font-medium">Live weather temporarily unavailable</p>
@@ -262,7 +272,7 @@ export function WeatherHUD({
           </div>
         ) : (
           <>
-            <div className="flex items-end gap-4">
+            <div className="flex min-w-0 flex-wrap items-end gap-x-3.5 gap-y-1 lg:pr-1">
               <div
                 className="font-display font-normal tracking-tighter tabular-nums"
                 style={{
@@ -308,7 +318,7 @@ export function WeatherHUD({
             {/* Clean hairline atmospheric metrics strip (reflects live observation or selected forecast) */}
             {(current || selectedForecast) && (
               <dl
-                className={`mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-5 sm:grid-cols-4 lg:grid-cols-2 ${
+                className={`mt-6 grid min-w-0 grid-cols-2 gap-x-4 gap-y-4 border-t pt-5 sm:grid-cols-4 lg:grid-cols-2 lg:pr-1 ${
                   isLightInk ? 'border-white/16' : 'border-slate-900/12'
                 }`}
               >

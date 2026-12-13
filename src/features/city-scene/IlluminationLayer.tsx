@@ -1,11 +1,13 @@
 import type { IlluminationHotspot, WetRoadZone } from '../cities/cityMetadata';
 import type { EnvironmentProfile } from '../weather/environmentMapper';
+import { IDENTITY_TRANSFORM, type DioramaTransform } from './dioramaMatting';
 
 interface IlluminationLayerProps {
   hotspots: IlluminationHotspot[];
   wetRoads: WetRoadZone[];
   env: EnvironmentProfile;
   reducedMotion: boolean;
+  transform?: DioramaTransform;
 }
 
 export function IlluminationLayer({
@@ -13,6 +15,7 @@ export function IlluminationLayer({
   wetRoads,
   env,
   reducedMotion,
+  transform = IDENTITY_TRANSFORM,
 }: IlluminationLayerProps) {
   return (
     <div
@@ -31,10 +34,10 @@ export function IlluminationLayer({
               className={reducedMotion ? '' : 'terra-wet-sheen'}
               style={{
                 position: 'absolute',
-                left: `${road.x * 100}%`,
-                top: `${road.y * 100}%`,
-                width: `${road.w * 100}%`,
-                height: `${road.h * 100}%`,
+                left: `${(transform.offsetX + road.x * transform.scaleX) * 100}%`,
+                top: `${(transform.offsetY + road.y * transform.scaleY) * 100}%`,
+                width: `${road.w * transform.scaleX * 100}%`,
+                height: `${road.h * transform.scaleY * 100}%`,
                 transform: `rotate(${road.angle}deg)`,
                 borderRadius: '9999px',
                 background: env.isDay
@@ -61,10 +64,10 @@ export function IlluminationLayer({
               className={spot.pulse && !reducedMotion ? 'terra-beacon-pulse' : ''}
               style={{
                 position: 'absolute',
-                left: `${spot.x * 100}%`,
-                top: `${spot.y * 100}%`,
-                width: `${spot.radius * 200}%`,
-                height: `${spot.radius * 200}%`,
+                left: `${(transform.offsetX + spot.x * transform.scaleX) * 100}%`,
+                top: `${(transform.offsetY + spot.y * transform.scaleY) * 100}%`,
+                width: `${spot.radius * 200 * transform.scaleX}%`,
+                height: `${spot.radius * 200 * transform.scaleY}%`,
                 transform: 'translate(-50%, -50%)',
                 borderRadius: '9999px',
                 background: `radial-gradient(circle, ${spot.color} 0%, ${spot.color}66 28%, transparent 72%)`,

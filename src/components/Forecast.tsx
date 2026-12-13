@@ -60,23 +60,19 @@ export function Forecast({
   return (
     <aside
       aria-label="Weather forecast"
-      className={`rounded-2xl border p-5 backdrop-blur-md transition-colors duration-700 ${
+      className={`glass-card flex flex-col p-4 transition-colors duration-700 ${
         isLightInk ? 'text-white' : 'text-slate-900'
       }`}
-      style={{
-        backgroundColor: env.surfaceBg,
-        borderColor: env.surfaceBorder,
-      }}
     >
       {/* Header row with functional segmented Hourly / 7-Day switch */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold tracking-tight">Forecast</h2>
+      <div className="relative z-10 flex shrink-0 items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-xs font-semibold tracking-tight">Forecast</h2>
           {selectedForecast && (
             <button
               type="button"
               onClick={() => onSelectForecast(null)}
-              className="text-[11px] opacity-70 underline underline-offset-4 hover:opacity-100"
+              className="text-[11px] opacity-75 underline underline-offset-4 hover:opacity-100"
             >
               Live
             </button>
@@ -86,8 +82,8 @@ export function Forecast({
         <div
           role="tablist"
           aria-label="Forecast timeframe"
-          className={`flex items-center gap-1 rounded-lg p-0.5 ${
-            isLightInk ? 'bg-white/10' : 'bg-slate-900/7'
+          className={`flex items-center gap-0.5 rounded-lg p-0.5 ${
+            isLightInk ? 'bg-white/10' : 'bg-slate-900/6'
           }`}
         >
           <button
@@ -95,11 +91,11 @@ export function Forecast({
             role="tab"
             aria-selected={tab === 'hourly'}
             onClick={() => setTab('hourly')}
-            className={`rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`rounded-md px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
               tab === 'hourly'
                 ? isLightInk
                   ? 'bg-white/20 text-white'
-                  : 'bg-white text-slate-900 shadow-xs'
+                  : 'bg-white/75 text-slate-900 shadow-2xs'
                 : 'opacity-70 hover:opacity-100'
             }`}
           >
@@ -110,11 +106,11 @@ export function Forecast({
             role="tab"
             aria-selected={tab === 'daily'}
             onClick={() => setTab('daily')}
-            className={`rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+            className={`rounded-md px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
               tab === 'daily'
                 ? isLightInk
                   ? 'bg-white/20 text-white'
-                  : 'bg-white text-slate-900 shadow-xs'
+                  : 'bg-white/75 text-slate-900 shadow-2xs'
                 : 'opacity-70 hover:opacity-100'
             }`}
           >
@@ -123,14 +119,14 @@ export function Forecast({
         </div>
       </div>
 
-      {/* Interactive forecast list */}
-      <div className="mt-3.5">
+      {/* Interactive forecast list fitted neatly inside 240x360 .glass-card */}
+      <div className="terra-scroll relative z-10 mt-2.5 flex-1 min-h-0 overflow-y-auto">
         {isLoading && hourly.length === 0 ? (
-          <div className="space-y-3 py-2">
-            {[0, 1, 2, 3, 4].map((i) => (
+          <div className="space-y-2.5 py-1">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
               <div
                 key={i}
-                className={`h-8 rounded-md opacity-25 ${
+                className={`h-7 rounded-md opacity-25 ${
                   isLightInk ? 'bg-white/30' : 'bg-slate-900/20'
                 }`}
               />
@@ -138,47 +134,47 @@ export function Forecast({
           </div>
         ) : tab === 'hourly' ? (
           hourly.length === 0 ? (
-            <p className="py-6 text-center text-xs opacity-65">Hourly outlook unavailable.</p>
+            <p className="py-8 text-center text-xs opacity-65">Hourly outlook unavailable.</p>
           ) : (
-            <ul className="terra-scroll flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-x-visible">
+            <ul className="space-y-0.5">
               {hourly.slice(0, 8).map((slot, idx) => {
                 const isSelected =
                   selectedForecast?.kind === 'hourly' &&
                   selectedForecast.item.timeIso === slot.timeIso;
                 return (
-                  <li key={slot.timeIso} className="shrink-0">
+                  <li key={slot.timeIso}>
                     <button
                       type="button"
                       onClick={() => handleToggleHourly(slot)}
                       aria-pressed={isSelected}
-                      className={`flex w-full flex-col items-center gap-1.5 rounded-lg px-2.5 py-2 text-left transition-colors lg:flex-row lg:justify-between lg:px-2.5 lg:py-2 ${
+                      className={`flex w-full items-center justify-between gap-1.5 rounded-lg px-2 py-1.5 text-left transition-colors ${
                         isSelected
                           ? isLightInk
                             ? 'bg-white/18'
-                            : 'bg-slate-900/10'
+                            : 'bg-white/45'
                           : isLightInk
-                            ? 'hover:bg-white/8'
-                            : 'hover:bg-slate-900/5'
+                            ? 'hover:bg-white/10'
+                            : 'hover:bg-white/25'
                       }`}
                     >
                       <span
-                        className={`text-xs whitespace-nowrap lg:w-16 ${
+                        className={`w-16 shrink-0 truncate text-[11px] whitespace-nowrap ${
                           idx === 0 || isSelected ? 'font-semibold opacity-100' : 'opacity-75'
                         }`}
                       >
                         {idx === 0 ? `Now · ${slot.hourLabel}` : slot.hourLabel}
                       </span>
 
-                      <div className="flex items-center gap-2">
-                        <WeatherIcon category={slot.category} isDay={slot.isDay} size={16} />
-                        <span className="font-mono-tabular text-[11px] opacity-65 lg:w-8 lg:text-right">
+                      <div className="flex items-center gap-1.5">
+                        <WeatherIcon category={slot.category} isDay={slot.isDay} size={14} />
+                        <span className="font-mono-tabular w-7 text-right text-[10px] opacity-65">
                           {slot.precipitationProbability > 0
                             ? `${slot.precipitationProbability}%`
                             : ''}
                         </span>
                       </div>
 
-                      <span className="font-mono-tabular text-sm font-medium lg:w-10 lg:text-right">
+                      <span className="font-mono-tabular w-8 text-right text-xs font-medium">
                         {formatTemperature(slot.temperatureC, unit)}°
                       </span>
                     </button>
@@ -188,12 +184,12 @@ export function Forecast({
             </ul>
           )
         ) : daily.length === 0 ? (
-          <p className="py-6 text-center text-xs opacity-65">Daily forecast unavailable.</p>
+          <p className="py-8 text-center text-xs opacity-65">Daily forecast unavailable.</p>
         ) : (
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {daily.map((day, idx) => {
               const leftPct = ((day.tempMinC - weekMin) / weekSpan) * 100;
-              const widthPct = Math.max(12, ((day.tempMaxC - day.tempMinC) / weekSpan) * 100);
+              const widthPct = Math.max(14, ((day.tempMaxC - day.tempMinC) / weekSpan) * 100);
               const isSelected =
                 selectedForecast?.kind === 'daily' &&
                 selectedForecast.item.dateIso === day.dateIso;
@@ -204,35 +200,35 @@ export function Forecast({
                     type="button"
                     onClick={() => handleToggleDaily(day)}
                     aria-pressed={isSelected}
-                    className={`flex w-full items-center justify-between gap-2.5 rounded-lg px-2 py-2 text-xs transition-colors ${
+                    className={`flex w-full items-center justify-between gap-1.5 rounded-lg px-1.5 py-1.5 text-[11px] transition-colors ${
                       isSelected
                         ? isLightInk
                           ? 'bg-white/18'
-                          : 'bg-slate-900/10'
+                          : 'bg-white/45'
                         : isLightInk
-                          ? 'hover:bg-white/8'
-                          : 'hover:bg-slate-900/5'
+                          ? 'hover:bg-white/10'
+                          : 'hover:bg-white/25'
                     }`}
                   >
                     <span
-                      className={`w-12 shrink-0 text-left ${
+                      className={`w-10 shrink-0 text-left ${
                         idx === 0 || isSelected ? 'font-semibold' : 'opacity-80'
                       }`}
                     >
                       {day.dayLabel}
                     </span>
 
-                    <div className="flex w-14 shrink-0 items-center gap-1.5">
-                      <WeatherIcon category={day.category} isDay={true} size={15} />
-                      <span className="font-mono-tabular text-[11px] opacity-65">
+                    <div className="flex w-10 shrink-0 items-center gap-1">
+                      <WeatherIcon category={day.category} isDay={true} size={13} />
+                      <span className="font-mono-tabular text-[10px] opacity-65">
                         {day.precipitationProbabilityMax > 0
                           ? `${day.precipitationProbabilityMax}%`
                           : ''}
                       </span>
                     </div>
 
-                    <div className="flex flex-1 items-center gap-2">
-                      <span className="font-mono-tabular w-7 text-right opacity-65">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span className="font-mono-tabular w-6 text-right opacity-65">
                         {formatTemperature(day.tempMinC, unit)}°
                       </span>
                       <div
@@ -249,7 +245,7 @@ export function Forecast({
                           }}
                         />
                       </div>
-                      <span className="font-mono-tabular w-7 text-right font-medium">
+                      <span className="font-mono-tabular w-6 text-right font-medium">
                         {formatTemperature(day.tempMaxC, unit)}°
                       </span>
                     </div>
@@ -263,30 +259,30 @@ export function Forecast({
 
       {/* Compact inline detail note for the selected forecast period */}
       <div
-        className={`mt-3 border-t pt-2.5 text-[11px] ${
-          isLightInk ? 'border-white/12' : 'border-slate-900/10'
+        className={`relative z-10 mt-2 shrink-0 border-t pt-2 text-[10px] leading-tight ${
+          isLightInk ? 'border-white/15' : 'border-slate-900/12'
         }`}
       >
         {selectedForecast?.kind === 'hourly' ? (
-          <div className="flex flex-wrap items-center justify-between gap-1.5 opacity-85">
-            <span>
+          <div className="flex items-center justify-between gap-1.5 opacity-85">
+            <span className="truncate">
               {selectedForecast.item.hourLabel} · {selectedForecast.item.conditionLabel}
             </span>
-            <span className="font-mono-tabular">
-              {selectedForecast.item.windSpeedKmh} km/h · {selectedForecast.item.precipitationMm} mm
+            <span className="font-mono-tabular shrink-0">
+              {selectedForecast.item.windSpeedKmh} km/h
             </span>
           </div>
         ) : selectedForecast?.kind === 'daily' ? (
-          <div className="flex flex-wrap items-center justify-between gap-1.5 opacity-85">
-            <span>
+          <div className="flex items-center justify-between gap-1.5 opacity-85">
+            <span className="truncate">
               {selectedForecast.item.fullDateLabel} · {selectedForecast.item.conditionLabel}
             </span>
-            <span className="font-mono-tabular">
-              {selectedForecast.item.precipitationSumMm} mm · {selectedForecast.item.windSpeedMaxKmh} km/h
+            <span className="font-mono-tabular shrink-0">
+              {selectedForecast.item.precipitationSumMm} mm
             </span>
           </div>
         ) : (
-          <p className="opacity-55">Select any hour or day to inspect forecast details.</p>
+          <p className="truncate opacity-60">Select hour or day for details</p>
         )}
       </div>
     </aside>

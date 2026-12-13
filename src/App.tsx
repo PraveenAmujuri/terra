@@ -227,11 +227,11 @@ export default function App() {
 
       {/* Primary living atlas stage: HUD — Stationary 3D Miniature City — Forecast */}
       <main
-        className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center gap-8 px-5 py-4 sm:px-8 lg:grid lg:grid-cols-[minmax(250px,310px)_minmax(0,1fr)_minmax(270px,310px)] lg:items-center lg:gap-6 lg:px-12 lg:py-2"
+        className="relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col justify-center gap-8 px-5 py-4 sm:px-8 lg:grid lg:grid-cols-[minmax(220px,265px)_minmax(0,1fr)_minmax(250px,275px)] lg:items-center lg:gap-2 lg:px-6 lg:py-2 xl:gap-3 xl:px-8"
         style={{ zIndex: 20 }}
       >
-        {/* Left column: City identity, local time, live or selected forecast metrics */}
-        <div className="order-1">
+        {/* Left column: Floating editorial typography over continuous atmosphere */}
+        <div className="relative z-20 order-1 min-w-0">
           <WeatherHUD
             city={activeCity}
             weather={liveWeather}
@@ -250,7 +250,7 @@ export default function App() {
         </div>
 
         {/* Center dominant anchor: Stationary 3D miniature diorama + living environment */}
-        <div className="order-2 flex items-center justify-center">
+        <div className="relative z-10 order-2 flex w-full min-w-0 items-center justify-center overflow-visible">
           <CityScene
             city={activeCity}
             env={environment}
@@ -259,8 +259,8 @@ export default function App() {
           />
         </div>
 
-        {/* Right column: Interactive Hourly & 7-Day Forecast */}
-        <div className="order-3">
+        {/* Right column: Frosted-glass interactive Hourly & 7-Day Forecast */}
+        <div className="relative z-20 order-3">
           <Forecast
             weather={liveWeather}
             env={environment}

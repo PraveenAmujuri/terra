@@ -92,7 +92,7 @@ export function CitySearch({
         setActiveIndex(0);
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
-          setSearchError('Could not reach Open-Meteo geocoding. Showing curated cities.');
+          setSearchError('Search temporarily unavailable. Showing featured cities.');
           setResults(getCuratedSuggestions(trimmedQuery));
         }
       } finally {
@@ -238,9 +238,9 @@ export function CitySearch({
                 ) : (
                   <Navigation size={14} className="opacity-75" aria-hidden="true" />
                 )}
-                <span>{isLocating ? 'Locating your coordinates…' : 'Use current location'}</span>
+                <span>{isLocating ? 'Finding your location…' : 'Use current location'}</span>
               </span>
-              <span className="text-[11px] opacity-55">Browser GPS</span>
+              <span className="text-[11px] opacity-55">Nearby</span>
             </button>
             {locationError && (
               <p className="mt-1 px-2.5 pb-1 text-[11px] text-amber-500 dark:text-amber-300">
@@ -291,7 +291,7 @@ export function CitySearch({
                           </div>
                           <span className="shrink-0 text-[11px] opacity-60">
                             {item.curatedCityId
-                              ? 'Dedicated diorama'
+                              ? 'Featured'
                               : item.regionalLabel ?? 'Regional view'}
                           </span>
                         </button>
@@ -361,8 +361,8 @@ export function CitySearch({
               {/* All 8 dedicated curated cities neatly organized */}
               <div className="p-3">
                 <div className="mb-2 flex items-center justify-between text-[11px] font-semibold opacity-60">
-                  <span>Curated Miniature Cities</span>
-                  <span>{CURATED_CITIES.length} dioramas</span>
+                  <span>Featured Cities</span>
+                  <span>{CURATED_CITIES.length} cities</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {CURATED_CITIES.map((city) => {
@@ -415,10 +415,6 @@ export function CitySearch({
               </div>
             </div>
           )}
-
-          <div className="border-t border-current/10 px-3.5 py-2 text-[11px] opacity-55">
-            Geocoding & live weather by Open-Meteo
-          </div>
         </div>
       )}
     </div>

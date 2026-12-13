@@ -3,7 +3,7 @@ import { getRegionalAsset, resolveRegionalCategory } from './regionalFallback';
 
 const LONDON_DIORAMA = '/src/assets/images/london_diorama_1797110349270.jpg';
 const BENGALURU_DIORAMA = '/src/assets/images/bengaluru_diorama_1797110350995.jpg';
-const PARIS_DIORAMA = '/src/assets/images/paris_diorama_1797110352146.jpg';
+const PARIS_DIORAMA = '/assets/aistudio/Untitled_6958446b.png';
 const TOKYO_DIORAMA = '/src/assets/images/tokyo_diorama_1797110357134.jpg';
 const VISAKHAPATNAM_DIORAMA = '/src/assets/images/visakhapatnam_diorama_1797162258289.jpg';
 const MUMBAI_DIORAMA = '/src/assets/images/mumbai_diorama_1797162259079.jpg';
@@ -149,47 +149,53 @@ export const CURATED_CITIES: CityProfile[] = [
     artwork: {
       dioramaUrl: PARIS_DIORAMA,
       artworkKind: 'dedicated-landmark',
-      latticeSkyCutoffY: 0.44,
+      latticeSkyCutoffY: 0.42,
       waterPolygons: [
         [
-          { x: 0.34, y: 0.46 },
-          { x: 0.42, y: 0.42 },
-          { x: 0.49, y: 0.47 },
-          { x: 0.41, y: 0.52 },
+          { x: 0.30, y: 0.46 },
+          { x: 0.37, y: 0.41 },
+          { x: 0.41, y: 0.44 },
+          { x: 0.33, y: 0.49 },
         ],
         [
-          { x: 0.48, y: 0.54 },
-          { x: 0.55, y: 0.50 },
-          { x: 0.73, y: 0.58 },
-          { x: 0.77, y: 0.47 },
-          { x: 0.78, y: 0.57 },
-          { x: 0.68, y: 0.68 },
+          { x: 0.35, y: 0.50 },
+          { x: 0.40, y: 0.47 },
+          { x: 0.50, y: 0.53 },
+          { x: 0.45, y: 0.56 },
         ],
         [
-          { x: 0.71, y: 0.72 },
-          { x: 0.81, y: 0.66 },
-          { x: 0.89, y: 0.74 },
-          { x: 0.79, y: 0.82 },
+          { x: 0.48, y: 0.58 },
+          { x: 0.55, y: 0.54 },
+          { x: 0.68, y: 0.60 },
+          { x: 0.71, y: 0.49 },
+          { x: 0.74, y: 0.56 },
+          { x: 0.67, y: 0.66 },
+        ],
+        [
+          { x: 0.68, y: 0.69 },
+          { x: 0.76, y: 0.63 },
+          { x: 0.83, y: 0.69 },
+          { x: 0.74, y: 0.77 },
         ],
       ],
       vegetationZones: [
-        { x: 0.10, y: 0.47, w: 0.27, h: 0.14 },
-        { x: 0.60, y: 0.24, w: 0.30, h: 0.18 },
-        { x: 0.66, y: 0.70, w: 0.12, h: 0.13 },
+        { x: 0.14, y: 0.45, w: 0.24, h: 0.14 },
+        { x: 0.58, y: 0.27, w: 0.28, h: 0.17 },
+        { x: 0.61, y: 0.68, w: 0.12, h: 0.13 },
       ],
       illuminationHotspots: [
-        { id: 'eiffel', label: 'Eiffel Tower', x: 0.25, y: 0.37, radius: 0.11, color: '#FFD97A', intensity: 1.0, pulse: true },
-        { id: 'notre-dame', label: 'Notre-Dame', x: 0.57, y: 0.42, radius: 0.095, color: '#FFC978', intensity: 0.88 },
-        { id: 'sacre-coeur', label: 'Sacré-Cœur', x: 0.78, y: 0.26, radius: 0.09, color: '#FFE8B8', intensity: 0.9 },
-        { id: 'louvre', label: 'Louvre Pyramid', x: 0.39, y: 0.63, radius: 0.075, color: '#FFD470', intensity: 0.95 },
-        { id: 'arc', label: 'Arc de Triomphe', x: 0.52, y: 0.73, radius: 0.08, color: '#FFD082', intensity: 0.88 },
-        { id: 'haussmann-w', label: 'Left Bank Boulevards', x: 0.24, y: 0.71, radius: 0.10, color: '#FFB85C', intensity: 0.74 },
-        { id: 'haussmann-e', label: 'Marais Quarter', x: 0.89, y: 0.57, radius: 0.09, color: '#FFB85C', intensity: 0.72 },
-        { id: 'haussmann-s', label: 'Champs-Élysées', x: 0.49, y: 0.87, radius: 0.085, color: '#FFBC66', intensity: 0.74 },
+        { id: 'eiffel', label: 'Eiffel Tower', x: 0.27, y: 0.37, radius: 0.11, color: '#FFD97A', intensity: 1.0, pulse: true },
+        { id: 'notre-dame', label: 'Notre-Dame', x: 0.54, y: 0.42, radius: 0.095, color: '#FFC978', intensity: 0.88 },
+        { id: 'sacre-coeur', label: 'Sacré-Cœur', x: 0.72, y: 0.27, radius: 0.09, color: '#FFE8B8', intensity: 0.9 },
+        { id: 'louvre', label: 'Louvre Pyramid', x: 0.39, y: 0.60, radius: 0.075, color: '#FFD470', intensity: 0.95 },
+        { id: 'arc', label: 'Arc de Triomphe', x: 0.50, y: 0.67, radius: 0.08, color: '#FFD082', intensity: 0.88 },
+        { id: 'haussmann-w', label: 'Left Bank Boulevards', x: 0.21, y: 0.67, radius: 0.10, color: '#FFB85C', intensity: 0.74 },
+        { id: 'haussmann-e', label: 'Marais Quarter', x: 0.85, y: 0.53, radius: 0.09, color: '#FFB85C', intensity: 0.72 },
+        { id: 'haussmann-s', label: 'Champs-Élysées', x: 0.48, y: 0.81, radius: 0.085, color: '#FFBC66', intensity: 0.74 },
       ],
       wetRoadZones: [
-        { x: 0.33, y: 0.70, w: 0.20, h: 0.04, angle: 31 },
-        { x: 0.60, y: 0.69, w: 0.20, h: 0.038, angle: -29 },
+        { x: 0.33, y: 0.68, w: 0.18, h: 0.038, angle: 31 },
+        { x: 0.56, y: 0.67, w: 0.19, h: 0.038, angle: -29 },
       ],
     },
   },
