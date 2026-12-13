@@ -27,9 +27,17 @@ export interface CurrentWeather {
 export interface HourlyForecastItem {
   timeIso: string;
   hourLabel: string;
+  dateLabel: string;
   temperatureC: number;
+  apparentTemperatureC: number;
+  humidityPercent: number;
+  windSpeedKmh: number;
+  windDirectionDeg: number;
+  windCompass: string;
+  precipitationMm: number;
   precipitationProbability: number;
   weatherCode: number;
+  conditionLabel: string;
   category: WeatherCategory;
   isDay: boolean;
 }
@@ -37,9 +45,14 @@ export interface HourlyForecastItem {
 export interface DailyForecastItem {
   dateIso: string;
   dayLabel: string;
+  fullDateLabel: string;
   tempMinC: number;
   tempMaxC: number;
+  apparentTempMinC: number;
+  apparentTempMaxC: number;
+  precipitationSumMm: number;
   precipitationProbabilityMax: number;
+  windSpeedMaxKmh: number;
   weatherCode: number;
   category: WeatherCategory;
   conditionLabel: string;
@@ -47,13 +60,18 @@ export interface DailyForecastItem {
 
 export interface NormalizedWeatherData {
   timezone: string;
+  timezoneAbbreviation?: string;
   utcOffsetSeconds: number;
   current: CurrentWeather;
   hourly: HourlyForecastItem[];
   daily: DailyForecastItem[];
   fetchedAtMs: number;
-  source: 'open-meteo' | 'preview';
-  previewPresetId?: string;
+  source: 'open-meteo';
 }
+
+export type SelectedForecastPeriod =
+  | { kind: 'hourly'; item: HourlyForecastItem }
+  | { kind: 'daily'; item: DailyForecastItem }
+  | null;
 
 export type TemperatureUnit = 'C' | 'F';

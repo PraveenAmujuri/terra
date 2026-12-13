@@ -1,22 +1,37 @@
-import type { CityProfile, GeocodingSuggestion } from '../features/cities/cityMetadata';
-import { CURATED_CITIES } from '../features/cities/cityRegistry';
+import type {
+  CityProfile,
+  GeocodingSuggestion,
+  SavedCityEntry,
+} from '../features/cities/cityMetadata';
+import { CURATED_CITIES, getPrimaryNavCities } from '../features/cities/cityRegistry';
 import type { EnvironmentProfile } from '../features/weather/environmentMapper';
 import { CitySearch } from './CitySearch';
 
 interface HeaderProps {
   activeCity: CityProfile;
   env: EnvironmentProfile;
+  favourites: SavedCityEntry[];
+  recentCities: SavedCityEntry[];
   onSelectCuratedCity: (city: CityProfile) => void;
   onSelectSuggestion: (suggestion: GeocodingSuggestion) => void;
+  onSelectSavedCity: (entry: SavedCityEntry) => void;
+  onSelectCurrentLocation: (city: CityProfile) => void;
+  onToggleFavouriteCity: (city: CityProfile) => void;
 }
 
 export function Header({
   activeCity,
   env,
+  favourites,
+  recentCities,
   onSelectCuratedCity,
   onSelectSuggestion,
+  onSelectSavedCity,
+  onSelectCurrentLocation,
+  onToggleFavouriteCity,
 }: HeaderProps) {
   const isLightInk = env.inkTone === 'light';
+  const navCities = getPrimaryNavCities();
 
   return (
     <header
@@ -35,12 +50,12 @@ export function Header({
         Terra
       </button>
 
-      {/* Zone 2: Curated city quick navigation links */}
+      {/* Zone 2: Clean uncrowded primary city navigation links */}
       <nav
-        aria-label="Curated miniature cities"
+        aria-label="Featured miniature cities"
         className="hidden md:flex items-center gap-7 text-sm font-medium"
       >
-        {CURATED_CITIES.map((city) => {
+        {navCities.map((city) => {
           const isActive = activeCity.id === city.id;
           return (
             <button
@@ -66,8 +81,18 @@ export function Header({
         })}
       </nav>
 
-      {/* Zone 3: City search primary action */}
-      <CitySearch env={env} onSelectSuggestion={onSelectSuggestion} />
+      {/* Zone 3: City Discovery & Search primary action */}
+      <CitySearch
+        activeCity={activeCity}
+        env={env}
+        favourites={favourites}
+        recentCities={recentCities}
+        onSelectCuratedCity={onSelectCuratedCity}
+        onSelectSuggestion={onSelectSuggestion}
+        onSelectSavedCity={onSelectSavedCity}
+        onSelectCurrentLocation={onSelectCurrentLocation}
+        onToggleFavouriteCity={onToggleFavouriteCity}
+      />
     </header>
   );
 }

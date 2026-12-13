@@ -5,18 +5,33 @@ import { Header } from './components/Header';
 import { WeatherHUD } from './components/WeatherHUD';
 import { Atmosphere } from './features/atmosphere/Atmosphere';
 import { useAnimationBudget } from './features/atmosphere/useAnimationBudget';
-import type { CityProfile, GeocodingSuggestion } from './features/cities/cityMetadata';
-import { buildCityFromSuggestion, CURATED_CITIES } from './features/cities/cityRegistry';
+import type {
+  CityProfile,
+  GeocodingSuggestion,
+  SavedCityEntry,
+} from './features/cities/cityMetadata';
+import {
+  buildCityFromSavedEntry,
+  buildCityFromSuggestion,
+  CURATED_CITIES,
+} from './features/cities/cityRegistry';
+import {
+  loadFavouriteCities,
+  loadRecentCities,
+  recordRecentCity,
+  toggleFavouriteCity,
+} from './features/cities/cityStorage';
 import { CityScene } from './features/city-scene/CityScene';
 import { mapWeatherToEnvironment } from './features/weather/environmentMapper';
 import {
-  applyPreviewPreset,
+  buildPreviewVisualInput,
   type AtmospherePreviewPreset,
 } from './features/weather/previewPresets';
 import { fetchCityWeather } from './features/weather/weatherService';
 import type {
   CurrentWeather,
   NormalizedWeatherData,
+  SelectedForecastPeriod,
   TemperatureUnit,
 } from './features/weather/weatherTypes';
 
@@ -40,6 +55,9 @@ export default function App() {
   const [activeCity, setActiveCity] = useState<CityProfile>(CURATED_CITIES[0]);
   const [liveWeather, setLiveWeather] = useState<NormalizedWeatherData | null>(null);
   const [previewPreset, setPreviewPreset] = useState<AtmospherePreviewPreset | null>(null);
+  const [selectedForecast, setSelectedForecast] = useState<SelectedForecastPeriod>(null);
+  const [favourites, setFavourites] = useState<SavedCityEntry[]>(() => loadFavouriteCities());
+  const [recentCities, setRecentCities] = useState<SavedCityEntry[]>(() => loadRecentCities());
   const [unit, setUnit] = useState<TemperatureUnit>(() => {
     try {
       const saved = window.localStorage.getItem('terra-unit');
@@ -55,7 +73,6 @@ export default function App() {
 
   const budget = useAnimationBudget();
 
-  // Persist unit preference locally
   const handleToggleUnit = useCallback((nextUnit: TemperatureUnit) => {
     setUnit(nextUnit);
     try {
@@ -65,7 +82,26 @@ export default function App() {
     }
   }, []);
 
-  // Fetch live weather from Open-Meteo whenever city or manual refresh changes
+  const activateCity = useCallback((city: CityProfile) => {
+    setActiveCity((prev) => {
+      if (prev.id !== city.id) {
+        setLiveWeather(null);
+      }
+      return city;
+    });
+    setPreviewPreset(null);
+    setSelectedForecast(null);
+    setRecentCities((prev) => recordRecentCity(city, prev));
+  }, []);
+
+  // Record initial city in recently viewed once on mount if empty
+  useEffect(() => {
+    setRecentCities((prev) =>
+      prev.length === 0 ? recordRecentCity(CURATED_CITIES[0], prev) : prev
+    );
+  }, []);
+
+  // Fetch live weather from Open-Meteo using the selected city's exact coordinates
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
@@ -98,32 +134,68 @@ export default function App() {
     };
   }, [activeCity.latitude, activeCity.longitude, refreshTick]);
 
-  // Displayed weather is live Open-Meteo by default, or clearly marked simulated preview
-  const displayedWeather = useMemo<NormalizedWeatherData | null>(() => {
-    if (previewPreset) {
-      return applyPreviewPreset(liveWeather, previewPreset, activeCity.timezone);
-    }
-    return liveWeather;
-  }, [liveWeather, previewPreset, activeCity.timezone]);
-
+  // Visual atmosphere precedence:
+  // 1) Explicit visual-only Atmosphere Preview (never modifies live readings!)
+  // 2) Selected Hourly or Daily Forecast period (reflects that period's weather mood)
+  // 3) Live Open-Meteo current observation
   const environment = useMemo(() => {
-    const current = displayedWeather?.current ?? INITIAL_FALLBACK_CURRENT;
-    return mapWeatherToEnvironment(current);
-  }, [displayedWeather]);
+    if (previewPreset) {
+      return mapWeatherToEnvironment(buildPreviewVisualInput(previewPreset));
+    }
 
-  const handleSelectCuratedCity = useCallback((city: CityProfile) => {
-    setActiveCity(city);
-    setPreviewPreset(null);
+    if (selectedForecast?.kind === 'hourly') {
+      const slot = selectedForecast.item;
+      return mapWeatherToEnvironment({
+        ...(liveWeather?.current ?? INITIAL_FALLBACK_CURRENT),
+        category: slot.category,
+        isDay: slot.isDay,
+        windSpeedKmh: slot.windSpeedKmh,
+        precipitationMm: slot.precipitationMm,
+        conditionLabel: slot.conditionLabel,
+        weatherCode: slot.weatherCode,
+      });
+    }
+
+    if (selectedForecast?.kind === 'daily') {
+      const day = selectedForecast.item;
+      return mapWeatherToEnvironment({
+        ...(liveWeather?.current ?? INITIAL_FALLBACK_CURRENT),
+        category: day.category,
+        isDay: true,
+        windSpeedKmh: day.windSpeedMaxKmh,
+        precipitationMm: day.precipitationSumMm,
+        conditionLabel: day.conditionLabel,
+        weatherCode: day.weatherCode,
+      });
+    }
+
+    return mapWeatherToEnvironment(liveWeather?.current ?? INITIAL_FALLBACK_CURRENT);
+  }, [liveWeather, previewPreset, selectedForecast]);
+
+  const isActiveFavourite = useMemo(
+    () => favourites.some((item) => item.id === activeCity.id),
+    [favourites, activeCity.id]
+  );
+
+  const handleToggleFavouriteCity = useCallback((city: CityProfile) => {
+    setFavourites((prev) => toggleFavouriteCity(city, prev));
   }, []);
 
-  const handleSelectSuggestion = useCallback((suggestion: GeocodingSuggestion) => {
-    const profile = buildCityFromSuggestion(suggestion);
-    setActiveCity(profile);
-    setPreviewPreset(null);
-  }, []);
+  const handleSelectSuggestion = useCallback(
+    (suggestion: GeocodingSuggestion) => {
+      activateCity(buildCityFromSuggestion(suggestion));
+    },
+    [activateCity]
+  );
+
+  const handleSelectSavedCity = useCallback(
+    (entry: SavedCityEntry) => {
+      activateCity(buildCityFromSavedEntry(entry));
+    },
+    [activateCity]
+  );
 
   const handleRefreshLive = useCallback(() => {
-    setPreviewPreset(null);
     setRefreshTick((n) => n + 1);
   }, []);
 
@@ -144,8 +216,13 @@ export default function App() {
       <Header
         activeCity={activeCity}
         env={environment}
-        onSelectCuratedCity={handleSelectCuratedCity}
+        favourites={favourites}
+        recentCities={recentCities}
+        onSelectCuratedCity={activateCity}
         onSelectSuggestion={handleSelectSuggestion}
+        onSelectSavedCity={handleSelectSavedCity}
+        onSelectCurrentLocation={activateCity}
+        onToggleFavouriteCity={handleToggleFavouriteCity}
       />
 
       {/* Primary living atlas stage: HUD — Stationary 3D Miniature City — Forecast */}
@@ -153,15 +230,21 @@ export default function App() {
         className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center gap-8 px-5 py-4 sm:px-8 lg:grid lg:grid-cols-[minmax(250px,310px)_minmax(0,1fr)_minmax(270px,310px)] lg:items-center lg:gap-6 lg:px-12 lg:py-2"
         style={{ zIndex: 20 }}
       >
-        {/* Left column: City identity, local time, current temperature & core readings */}
+        {/* Left column: City identity, local time, live or selected forecast metrics */}
         <div className="order-1">
           <WeatherHUD
             city={activeCity}
-            weather={displayedWeather}
+            weather={liveWeather}
             env={environment}
             unit={unit}
             isLoading={isLoading}
             error={error}
+            isFavourite={isActiveFavourite}
+            selectedForecast={selectedForecast}
+            activePreview={previewPreset}
+            onToggleFavourite={() => handleToggleFavouriteCity(activeCity)}
+            onClearForecastSelection={() => setSelectedForecast(null)}
+            onClearPreview={() => setPreviewPreset(null)}
             onRetry={handleRefreshLive}
           />
         </div>
@@ -176,25 +259,27 @@ export default function App() {
           />
         </div>
 
-        {/* Right column: Compact Hourly & 7-Day Forecast */}
+        {/* Right column: Interactive Hourly & 7-Day Forecast */}
         <div className="order-3">
           <Forecast
-            weather={displayedWeather}
+            weather={liveWeather}
             env={environment}
             unit={unit}
             isLoading={isLoading}
+            selectedForecast={selectedForecast}
+            onSelectForecast={setSelectedForecast}
           />
         </div>
       </main>
 
-      {/* Bottom control rail: Live weather vs Atmosphere Preview & °C/°F unit */}
+      {/* Bottom control rail: Live weather vs visual-only Atmosphere Preview & °C/°F unit */}
       <AtmosphereBar
         activeCity={activeCity}
         env={environment}
         activePreviewId={previewPreset?.id ?? null}
         unit={unit}
         isLoading={isLoading}
-        onSelectCity={handleSelectCuratedCity}
+        onSelectCity={activateCity}
         onSelectLive={() => setPreviewPreset(null)}
         onSelectPreview={(preset) => setPreviewPreset(preset)}
         onToggleUnit={handleToggleUnit}

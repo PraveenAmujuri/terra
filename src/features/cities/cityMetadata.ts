@@ -29,9 +29,26 @@ export interface WetRoadZone {
   angle: number;
 }
 
+export type ArtworkKind = 'dedicated-landmark' | 'regional-fallback';
+
+export type RegionalCategory =
+  | 'indian-urban'
+  | 'indian-coastal'
+  | 'indian-heritage'
+  | 'japanese'
+  | 'european-historic'
+  | 'tropical-southeast-asian'
+  | 'international-urban';
+
 export interface CityArtworkConfig {
   /** Generated 3D miniature diorama asset path */
   dioramaUrl: string;
+  /** Distinguishes dedicated landmark dioramas from reusable regional artwork */
+  artworkKind: ArtworkKind;
+  /** Present when artworkKind === 'regional-fallback' */
+  regionalCategory?: RegionalCategory;
+  /** Human-readable description of the regional scene when used as fallback */
+  regionalLabel?: string;
   /** Optional coordinated transparent layers for future multi-layer packs */
   layers?: {
     waterMaskUrl?: string;
@@ -54,12 +71,17 @@ export interface CityProfile {
   id: string;
   name: string;
   country: string;
+  countryCode?: string;
   region?: string;
   latitude: number;
   longitude: number;
   timezone: string;
   isCurated: boolean;
+  /** True whenever this city uses a reusable regional scene instead of dedicated city artwork */
   isGenericFallback: boolean;
+  artworkKind: ArtworkKind;
+  regionalCategory?: RegionalCategory;
+  isCurrentLocation?: boolean;
   landmarks: string[];
   artwork: CityArtworkConfig;
 }
@@ -68,9 +90,25 @@ export interface GeocodingSuggestion {
   id: string;
   name: string;
   country: string;
+  countryCode?: string;
   admin1?: string;
   latitude: number;
   longitude: number;
   timezone: string;
   curatedCityId?: string;
+  regionalCategory?: RegionalCategory;
+  regionalLabel?: string;
+}
+
+export interface SavedCityEntry {
+  id: string;
+  name: string;
+  country: string;
+  countryCode?: string;
+  region?: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  curatedCityId?: string;
+  savedAtMs: number;
 }

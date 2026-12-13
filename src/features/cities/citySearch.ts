@@ -1,5 +1,10 @@
-import type { GeocodingSuggestion } from './cityMetadata';
-import { CURATED_CITIES, findCuratedMatch } from './cityRegistry';
+import type { CityProfile, GeocodingSuggestion } from './cityMetadata';
+import {
+  buildCityFromCurrentLocation,
+  CURATED_CITIES,
+  findCuratedMatch,
+} from './cityRegistry';
+import { getRegionalAsset, resolveRegionalCategory } from './regionalFallback';
 
 interface OpenMeteoGeoResult {
   id: number;
@@ -16,15 +21,31 @@ interface OpenMeteoGeoResponse {
   results?: OpenMeteoGeoResult[];
 }
 
+interface ReverseGeoResponse {
+  city?: string;
+  locality?: string;
+  principalSubdivision?: string;
+  countryName?: string;
+  countryCode?: string;
+}
+
+const SEARCH_SYNONYMS: Record<string, string[]> = {
+  bengaluru: ['bangalore'],
+  visakhapatnam: ['vizag', 'vishakhapatnam'],
+  mumbai: ['bombay'],
+  delhi: ['new delhi'],
+};
+
 export function getCuratedSuggestions(query: string): GeocodingSuggestion[] {
   const q = query.trim().toLowerCase();
   const list = CURATED_CITIES.filter((city) => {
     if (!q) return true;
-    const altMatch = city.id === 'bengaluru' && 'bangalore'.includes(q);
+    const aliases = SEARCH_SYNONYMS[city.id] ?? [];
     return (
       city.name.toLowerCase().includes(q) ||
       city.country.toLowerCase().includes(q) ||
-      altMatch
+      (city.region?.toLowerCase().includes(q) ?? false) ||
+      aliases.some((alias) => alias.includes(q))
     );
   });
 
@@ -32,6 +53,7 @@ export function getCuratedSuggestions(query: string): GeocodingSuggestion[] {
     id: city.id,
     name: city.name,
     country: city.country,
+    countryCode: city.countryCode,
     admin1: city.region,
     latitude: city.latitude,
     longitude: city.longitude,
@@ -53,7 +75,7 @@ export async function searchCities(
 
   const params = new URLSearchParams({
     name: trimmed,
-    count: '8',
+    count: '10',
     language: 'en',
     format: 'json',
   });
@@ -70,15 +92,30 @@ export async function searchCities(
   const data = (await response.json()) as OpenMeteoGeoResponse;
   const apiResults = (data.results ?? []).map((item): GeocodingSuggestion => {
     const matchedCurated = findCuratedMatch(item.name, item.country);
+    const regionalCategory = matchedCurated
+      ? undefined
+      : resolveRegionalCategory({
+          name: item.name,
+          country: item.country,
+          countryCode: item.country_code,
+          region: item.admin1,
+          latitude: item.latitude,
+          longitude: item.longitude,
+        });
+    const regionalAsset = regionalCategory ? getRegionalAsset(regionalCategory) : undefined;
+
     return {
       id: String(item.id),
       name: item.name,
       country: item.country ?? item.country_code ?? 'Unknown',
+      countryCode: item.country_code,
       admin1: item.admin1,
       latitude: item.latitude,
       longitude: item.longitude,
       timezone: item.timezone ?? 'UTC',
       curatedCityId: matchedCurated?.id,
+      regionalCategory,
+      regionalLabel: regionalAsset?.shortLabel,
     };
   });
 
@@ -96,5 +133,71 @@ export async function searchCities(
     }
   }
 
-  return merged.slice(0, 8);
+  return merged.slice(0, 10);
+}
+
+/**
+ * Requests explicit user browser geolocation and resolves the coordinates into a CityProfile.
+ * Uses free client-side reverse geocoding with graceful fallback if unavailable.
+ */
+export async function resolveBrowserCurrentLocation(): Promise<CityProfile> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    throw new Error('Geolocation is not supported in this browser.');
+  }
+
+  const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: false,
+      timeout: 10_000,
+      maximumAge: 5 * 60 * 1000,
+    });
+  }).catch((err: GeolocationPositionError) => {
+    if (err.code === 1) {
+      throw new Error('Location access was denied. You can search for your city manually.');
+    }
+    if (err.code === 2) {
+      throw new Error('Unable to determine your current position right now.');
+    }
+    if (err.code === 3) {
+      throw new Error('Location request timed out. Please try again.');
+    }
+    throw new Error('Could not read your current location.');
+  });
+
+  const latitude = position.coords.latitude;
+  const longitude = position.coords.longitude;
+
+  let name = 'Current Location';
+  let region: string | undefined;
+  let country = `${latitude.toFixed(2)}°, ${longitude.toFixed(2)}°`;
+  let countryCode: string | undefined;
+
+  try {
+    const revUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude.toFixed(
+      4
+    )}&longitude=${longitude.toFixed(4)}&localityLanguage=en`;
+    const revRes = await fetch(revUrl);
+    if (revRes.ok) {
+      const revData = (await revRes.json()) as ReverseGeoResponse;
+      const resolvedCity = revData.city || revData.locality || revData.principalSubdivision;
+      if (resolvedCity) name = resolvedCity;
+      if (revData.principalSubdivision && revData.principalSubdivision !== name) {
+        region = revData.principalSubdivision;
+      }
+      if (revData.countryName) country = revData.countryName;
+      if (revData.countryCode) countryCode = revData.countryCode;
+    }
+  } catch {
+    // Graceful fallback: keep coordinates + browser timezone if reverse-geocode is blocked
+  }
+
+  return buildCityFromCurrentLocation({
+    name,
+    country,
+    countryCode,
+    region,
+    latitude,
+    longitude,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  });
 }

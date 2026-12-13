@@ -1,26 +1,57 @@
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, MapPin, Search, X } from 'lucide-react';
-import type { GeocodingSuggestion } from '../features/cities/cityMetadata';
-import { getCuratedSuggestions, searchCities } from '../features/cities/citySearch';
+import { Clock, Loader2, MapPin, Navigation, Search, Star, X } from 'lucide-react';
+import type {
+  CityProfile,
+  GeocodingSuggestion,
+  SavedCityEntry,
+} from '../features/cities/cityMetadata';
+import { CURATED_CITIES } from '../features/cities/cityRegistry';
+import {
+  getCuratedSuggestions,
+  resolveBrowserCurrentLocation,
+  searchCities,
+} from '../features/cities/citySearch';
 import type { EnvironmentProfile } from '../features/weather/environmentMapper';
 
 interface CitySearchProps {
+  activeCity: CityProfile;
   env: EnvironmentProfile;
+  favourites: SavedCityEntry[];
+  recentCities: SavedCityEntry[];
+  onSelectCuratedCity: (city: CityProfile) => void;
   onSelectSuggestion: (suggestion: GeocodingSuggestion) => void;
+  onSelectSavedCity: (entry: SavedCityEntry) => void;
+  onSelectCurrentLocation: (city: CityProfile) => void;
+  onToggleFavouriteCity: (city: CityProfile) => void;
 }
 
-export function CitySearch({ env, onSelectSuggestion }: CitySearchProps) {
+export function CitySearch({
+  activeCity,
+  env,
+  favourites,
+  recentCities,
+  onSelectCuratedCity,
+  onSelectSuggestion,
+  onSelectSavedCity,
+  onSelectCurrentLocation,
+  onToggleFavouriteCity,
+}: CitySearchProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GeocodingSuggestion[]>(() => getCuratedSuggestions(''));
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const isLightInk = env.inkTone === 'light';
+  const trimmedQuery = query.trim();
+  const isQueryMode = trimmedQuery.length >= 1;
+  const favouriteIds = new Set(favourites.map((f) => f.id));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -43,9 +74,8 @@ export function CitySearch({ env, onSelectSuggestion }: CitySearchProps) {
   useEffect(() => {
     if (!isOpen) return;
 
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setResults(getCuratedSuggestions(trimmed));
+    if (trimmedQuery.length < 2) {
+      setResults(getCuratedSuggestions(trimmedQuery));
       setSearchError(null);
       setIsSearching(false);
       setActiveIndex(0);
@@ -57,37 +87,68 @@ export function CitySearch({ env, onSelectSuggestion }: CitySearchProps) {
       setIsSearching(true);
       setSearchError(null);
       try {
-        const items = await searchCities(trimmed, controller.signal);
+        const items = await searchCities(trimmedQuery, controller.signal);
         setResults(items);
         setActiveIndex(0);
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
           setSearchError('Could not reach Open-Meteo geocoding. Showing curated cities.');
-          setResults(getCuratedSuggestions(trimmed));
+          setResults(getCuratedSuggestions(trimmedQuery));
         }
       } finally {
         setIsSearching(false);
       }
-    }, 240);
+    }, 220);
 
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, isOpen]);
+  }, [trimmedQuery, isOpen]);
 
   const handleOpen = () => {
     setIsOpen(true);
+    setLocationError(null);
     window.setTimeout(() => inputRef.current?.focus(), 20);
   };
 
-  const handleSelect = (item: GeocodingSuggestion) => {
-    onSelectSuggestion(item);
+  const handleClose = () => {
     setQuery('');
+    setLocationError(null);
     setIsOpen(false);
   };
 
+  const handleSelectSuggestion = (item: GeocodingSuggestion) => {
+    onSelectSuggestion(item);
+    handleClose();
+  };
+
+  const handleSelectCurated = (city: CityProfile) => {
+    onSelectCuratedCity(city);
+    handleClose();
+  };
+
+  const handleSelectSaved = (entry: SavedCityEntry) => {
+    onSelectSavedCity(entry);
+    handleClose();
+  };
+
+  const handleUseCurrentLocation = async () => {
+    setIsLocating(true);
+    setLocationError(null);
+    try {
+      const city = await resolveBrowserCurrentLocation();
+      onSelectCurrentLocation(city);
+      handleClose();
+    } catch (err) {
+      setLocationError((err as Error).message || 'Could not resolve your current location.');
+    } finally {
+      setIsLocating(false);
+    }
+  };
+
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isQueryMode) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setActiveIndex((prev) => (results.length > 0 ? (prev + 1) % results.length : 0));
@@ -98,7 +159,7 @@ export function CitySearch({ env, onSelectSuggestion }: CitySearchProps) {
       );
     } else if (e.key === 'Enter' && results[activeIndex]) {
       e.preventDefault();
-      handleSelect(results[activeIndex]);
+      handleSelectSuggestion(results[activeIndex]);
     }
   };
 
@@ -113,17 +174,17 @@ export function CitySearch({ env, onSelectSuggestion }: CitySearchProps) {
               ? 'border-white/20 bg-white/10 text-white hover:bg-white/18 focus-visible:outline-white'
               : 'border-slate-900/15 bg-white/55 text-slate-900 hover:bg-white/80 focus-visible:outline-slate-900'
           }`}
-          aria-label="Search any city worldwide"
+          aria-label="Search and discover cities worldwide"
         >
           <Search size={15} strokeWidth={2} aria-hidden="true" />
           <span className="hidden sm:inline">Search city</span>
         </button>
       ) : (
         <div
-          className={`flex h-10 w-[min(78vw,310px)] items-center gap-2 rounded-lg border px-3 backdrop-blur-md transition-colors ${
+          className={`flex h-10 w-[min(78vw,340px)] items-center gap-2 rounded-lg border px-3 backdrop-blur-md transition-colors ${
             isLightInk
-              ? 'border-white/25 bg-slate-950/75 text-white'
-              : 'border-slate-900/20 bg-white/88 text-slate-900'
+              ? 'border-white/25 bg-slate-950/78 text-white'
+              : 'border-slate-900/20 bg-white/90 text-slate-900'
           }`}
         >
           <Search size={15} className="shrink-0 opacity-65" aria-hidden="true" />
@@ -133,7 +194,7 @@ export function CitySearch({ env, onSelectSuggestion }: CitySearchProps) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="Search any city..."
+            placeholder="Search any city worldwide..."
             aria-label="City search query"
             className="w-full bg-transparent text-sm outline-none placeholder:opacity-55"
           />
@@ -142,10 +203,7 @@ export function CitySearch({ env, onSelectSuggestion }: CitySearchProps) {
           ) : (
             <button
               type="button"
-              onClick={() => {
-                setQuery('');
-                setIsOpen(false);
-              }}
+              onClick={handleClose}
               aria-label="Close city search"
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded opacity-70 hover:opacity-100"
             >
@@ -157,60 +215,205 @@ export function CitySearch({ env, onSelectSuggestion }: CitySearchProps) {
 
       {isOpen && (
         <div
-          role="listbox"
-          aria-label="City suggestions"
-          className={`absolute right-0 mt-2 w-[min(86vw,340px)] overflow-hidden rounded-xl border shadow-xl backdrop-blur-xl ${
+          className={`absolute right-0 mt-2 w-[min(90vw,380px)] overflow-hidden rounded-xl border shadow-xl backdrop-blur-xl ${
             isLightInk
-              ? 'border-white/18 bg-slate-950/90 text-slate-100'
-              : 'border-slate-900/12 bg-white/94 text-slate-900'
+              ? 'border-white/18 bg-slate-950/92 text-slate-100'
+              : 'border-slate-900/12 bg-white/95 text-slate-900'
           }`}
           style={{ zIndex: 60 }}
         >
-          {searchError && (
-            <div className="border-b border-current/10 px-3.5 py-2 text-xs opacity-75">
-              {searchError}
-            </div>
-          )}
+          {/* Current Location explicit trigger */}
+          <div className="border-b border-current/10 p-2">
+            <button
+              type="button"
+              onClick={handleUseCurrentLocation}
+              disabled={isLocating}
+              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                isLightInk ? 'hover:bg-white/10' : 'hover:bg-slate-900/6'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {isLocating ? (
+                  <Loader2 size={14} className="animate-spin opacity-75" aria-hidden="true" />
+                ) : (
+                  <Navigation size={14} className="opacity-75" aria-hidden="true" />
+                )}
+                <span>{isLocating ? 'Locating your coordinates…' : 'Use current location'}</span>
+              </span>
+              <span className="text-[11px] opacity-55">Browser GPS</span>
+            </button>
+            {locationError && (
+              <p className="mt-1 px-2.5 pb-1 text-[11px] text-amber-500 dark:text-amber-300">
+                {locationError}
+              </p>
+            )}
+          </div>
 
-          {results.length === 0 && !isSearching ? (
-            <div className="px-4 py-5 text-center text-sm opacity-70">
-              No matching locations found for “{query}”.
+          {isQueryMode ? (
+            /* Live search results mode */
+            <div role="listbox" aria-label="City search results">
+              {searchError && (
+                <div className="border-b border-current/10 px-3.5 py-2 text-xs opacity-75">
+                  {searchError}
+                </div>
+              )}
+
+              {results.length === 0 && !isSearching ? (
+                <div className="px-4 py-6 text-center text-sm opacity-70">
+                  No matching locations found for “{trimmedQuery}”.
+                </div>
+              ) : (
+                <ul className="terra-scroll max-h-80 overflow-y-auto py-1.5">
+                  {results.map((item, idx) => {
+                    const isSelected = idx === activeIndex;
+                    return (
+                      <li key={`${item.id}-${idx}`} role="option" aria-selected={isSelected}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSuggestion(item)}
+                          onMouseEnter={() => setActiveIndex(idx)}
+                          className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors ${
+                            isSelected
+                              ? isLightInk
+                                ? 'bg-white/12'
+                                : 'bg-slate-900/7'
+                              : ''
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-sm font-medium">
+                              <MapPin size={13} className="shrink-0 opacity-60" aria-hidden="true" />
+                              <span className="truncate">{item.name}</span>
+                            </div>
+                            <div className="mt-0.5 truncate pl-5 text-xs opacity-65">
+                              {[item.admin1, item.country].filter(Boolean).join(', ')}
+                            </div>
+                          </div>
+                          <span className="shrink-0 text-[11px] opacity-60">
+                            {item.curatedCityId
+                              ? 'Dedicated diorama'
+                              : item.regionalLabel ?? 'Regional view'}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           ) : (
-            <ul className="max-h-72 overflow-y-auto py-1.5">
-              {results.map((item, idx) => {
-                const isSelected = idx === activeIndex;
-                return (
-                  <li key={`${item.id}-${idx}`} role="option" aria-selected={isSelected}>
-                    <button
-                      type="button"
-                      onClick={() => handleSelect(item)}
-                      onMouseEnter={() => setActiveIndex(idx)}
-                      className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors ${
-                        isSelected
-                          ? isLightInk
-                            ? 'bg-white/12'
-                            : 'bg-slate-900/7'
-                          : ''
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-sm font-medium">
-                          <MapPin size={13} className="shrink-0 opacity-60" aria-hidden="true" />
-                          <span className="truncate">{item.name}</span>
-                        </div>
-                        <div className="mt-0.5 truncate pl-5 text-xs opacity-65">
-                          {[item.admin1, item.country].filter(Boolean).join(', ')}
-                        </div>
+            /* Discovery mode: Favourites, Recently Viewed, and all 8 Curated Dioramas */
+            <div className="terra-scroll max-h-[68vh] overflow-y-auto divide-y divide-current/10">
+              {favourites.length > 0 && (
+                <div className="p-3">
+                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold opacity-60">
+                    <Star size={12} aria-hidden="true" />
+                    <span>Favourites</span>
+                  </div>
+                  <ul className="space-y-1">
+                    {favourites.map((entry) => (
+                      <li key={entry.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSaved(entry)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                            activeCity.id === entry.id
+                              ? isLightInk
+                                ? 'bg-white/14 font-semibold'
+                                : 'bg-slate-900/10 font-semibold'
+                              : isLightInk
+                                ? 'hover:bg-white/8'
+                                : 'hover:bg-slate-900/5'
+                          }`}
+                        >
+                          <span className="truncate font-medium">{entry.name}</span>
+                          <span className="shrink-0 truncate text-[11px] opacity-60">
+                            {entry.country}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {recentCities.length > 0 && (
+                <div className="p-3">
+                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold opacity-60">
+                    <Clock size={12} aria-hidden="true" />
+                    <span>Recently Viewed</span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1.5 px-1">
+                    {recentCities.map((entry) => (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => handleSelectSaved(entry)}
+                        className="text-xs opacity-80 underline-offset-4 transition-opacity hover:underline hover:opacity-100"
+                      >
+                        {entry.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* All 8 dedicated curated cities neatly organized */}
+              <div className="p-3">
+                <div className="mb-2 flex items-center justify-between text-[11px] font-semibold opacity-60">
+                  <span>Curated Miniature Cities</span>
+                  <span>{CURATED_CITIES.length} dioramas</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {CURATED_CITIES.map((city) => {
+                    const isActive = activeCity.id === city.id;
+                    const isFav = favouriteIds.has(city.id);
+                    return (
+                      <div
+                        key={city.id}
+                        className={`flex items-center justify-between rounded-lg px-2.5 py-2 transition-colors ${
+                          isActive
+                            ? isLightInk
+                              ? 'bg-white/14'
+                              : 'bg-slate-900/9'
+                            : isLightInk
+                              ? 'hover:bg-white/8'
+                              : 'hover:bg-slate-900/5'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSelectCurated(city)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="truncate text-xs font-medium">{city.name}</div>
+                          <div className="truncate text-[11px] opacity-60">{city.country}</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleFavouriteCity(city);
+                          }}
+                          aria-label={
+                            isFav
+                              ? `Remove ${city.name} from favourites`
+                              : `Add ${city.name} to favourites`
+                          }
+                          className="ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded opacity-65 transition-opacity hover:opacity-100"
+                        >
+                          <Star
+                            size={12}
+                            fill={isFav ? 'currentColor' : 'none'}
+                            aria-hidden="true"
+                          />
+                        </button>
                       </div>
-                      <span className="shrink-0 text-xs opacity-60">
-                        {item.curatedCityId ? 'Diorama' : 'Regional'}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           )}
 
           <div className="border-t border-current/10 px-3.5 py-2 text-[11px] opacity-55">

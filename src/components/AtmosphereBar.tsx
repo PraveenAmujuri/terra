@@ -43,7 +43,7 @@ export function AtmosphereBar({
       style={{ zIndex: 30 }}
     >
       {/* Mobile-only curated city switcher */}
-      <div className="mb-3 flex items-center gap-4 overflow-x-auto pb-1 md:hidden">
+      <div className="terra-scroll mb-3 flex items-center gap-4 overflow-x-auto pb-1 md:hidden">
         {CURATED_CITIES.map((city) => {
           const isActive = activeCity.id === city.id;
           return (
@@ -65,7 +65,7 @@ export function AtmosphereBar({
         })}
       </div>
 
-      {/* Main bottom control rail: Live vs Atmosphere Preview + Unit toggle */}
+      {/* Main bottom control rail: Live Atmosphere vs Visual-Only Preview + Unit toggle */}
       <div
         className={`flex flex-wrap items-center justify-between gap-3 border-t pt-4 ${
           isLightInk ? 'border-white/16' : 'border-slate-900/12'
@@ -73,7 +73,7 @@ export function AtmosphereBar({
       >
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-2 text-xs font-medium opacity-65 whitespace-nowrap">
-            Atmosphere
+            {activePreviewId ? 'Preview (visual only)' : 'Atmosphere'}
           </span>
 
           <button
@@ -117,24 +117,22 @@ export function AtmosphereBar({
 
         {/* Right utility controls: Refresh Live & Temperature Unit */}
         <div className="flex items-center gap-3 shrink-0">
-          {activePreviewId === null && (
-            <button
-              type="button"
-              onClick={onRefreshLive}
-              disabled={isLoading}
-              aria-label="Refresh live weather data"
-              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-opacity hover:opacity-100 ${
-                isLoading ? 'opacity-50' : 'opacity-75'
-              }`}
-            >
-              <RefreshCw
-                size={13}
-                className={isLoading ? 'animate-spin' : ''}
-                aria-hidden="true"
-              />
-              <span>Refresh</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onRefreshLive}
+            disabled={isLoading}
+            aria-label="Refresh live weather data"
+            className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-opacity hover:opacity-100 ${
+              isLoading ? 'opacity-50' : 'opacity-75'
+            }`}
+          >
+            <RefreshCw
+              size={13}
+              className={isLoading ? 'animate-spin' : ''}
+              aria-hidden="true"
+            />
+            <span>Refresh</span>
+          </button>
 
           <div
             role="group"
