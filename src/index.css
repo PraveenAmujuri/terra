@@ -1,0 +1,209 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Atmospheric animations — compositor-only transform & opacity */
+@keyframes terraCloudDrift {
+  0% {
+    transform: translate3d(-45vw, 0, 0);
+  }
+  100% {
+    transform: translate3d(115vw, 0, 0);
+  }
+}
+
+.terra-cloud-drift {
+  will-change: transform;
+  animation-name: terraCloudDrift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.terra-cloud-static {
+  transform: translate3d(24vw, 0, 0);
+}
+
+@keyframes terraSunPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.terra-sun-pulse {
+  animation: terraSunPulse 11s ease-in-out infinite;
+}
+
+@keyframes terraSunrayShimmer {
+  0%,
+  100% {
+    transform: rotate(-1.5deg) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: rotate(1.8deg) scale(1.03);
+    opacity: 0.95;
+  }
+}
+
+.terra-sunray-shimmer {
+  animation: terraSunrayShimmer 14s ease-in-out infinite;
+}
+
+@keyframes terraStarTwinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.terra-star-twinkle {
+  animation-name: terraStarTwinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes terraFogDriftA {
+  0%,
+  100% {
+    transform: translate3d(-3%, 0, 0);
+  }
+  50% {
+    transform: translate3d(4%, -1.2%, 0);
+  }
+}
+
+@keyframes terraFogDriftB {
+  0%,
+  100% {
+    transform: translate3d(3%, 0, 0);
+  }
+  50% {
+    transform: translate3d(-4%, 1%, 0);
+  }
+}
+
+.terra-fog-drift-a {
+  animation: terraFogDriftA 26s ease-in-out infinite;
+}
+
+.terra-fog-drift-b {
+  animation: terraFogDriftB 34s ease-in-out infinite;
+}
+
+@keyframes terraCanopySway {
+  0%,
+  100% {
+    transform: translate3d(-1.5px, 0, 0) rotate(-0.8deg) scale(1);
+  }
+  50% {
+    transform: translate3d(2px, -0.5px, 0) rotate(0.9deg) scale(1.025);
+  }
+}
+
+.terra-canopy-sway {
+  animation-name: terraCanopySway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes terraWetSheen {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.terra-wet-sheen {
+  animation: terraWetSheen 4.2s ease-in-out infinite;
+}
+
+@keyframes terraBeaconPulse {
+  0%,
+  100% {
+    opacity: 0.52;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1.07);
+  }
+}
+
+.terra-beacon-pulse {
+  animation: terraBeaconPulse 4.6s ease-in-out infinite;
+}
+
+/* Subtle custom scrollbars for hourly forecast strip */
+.terra-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 148, 174, 0.35) transparent;
+}
+
+.terra-scroll::-webkit-scrollbar {
+  height: 4px;
+  width: 4px;
+}
+
+.terra-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.terra-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(128, 148, 174, 0.35);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terra-cloud-drift,
+  .terra-sun-pulse,
+  .terra-sunray-shimmer,
+  .terra-star-twinkle,
+  .terra-fog-drift-a,
+  .terra-fog-drift-b,
+  .terra-canopy-sway,
+  .terra-wet-sheen,
+  .terra-beacon-pulse {
+    animation: none !important;
+  }
+}

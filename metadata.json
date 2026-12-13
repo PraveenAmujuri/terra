@@ -1,0 +1,6 @@
+{
+  "name": "Terra — A Living Weather Atlas",
+  "description": "An immersive living weather atlas presenting detailed 3D miniature city dioramas inside real-time animated atmospheric environments powered by Open-Meteo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
