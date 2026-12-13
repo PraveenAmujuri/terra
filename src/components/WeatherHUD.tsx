@@ -11,6 +11,121 @@ import type {
 } from '../features/weather/weatherTypes';
 import { WeatherIcon } from './WeatherIcon';
 
+export interface WeatherMetricsProps {
+  weather: NormalizedWeatherData | null;
+  env: EnvironmentProfile;
+  unit: TemperatureUnit;
+  selectedForecast: SelectedForecastPeriod;
+}
+
+export function WeatherMetricsGrid({
+  weather,
+  env,
+  unit,
+  selectedForecast,
+}: WeatherMetricsProps) {
+  const isLightInk = env.inkTone === 'light';
+  const current = weather?.current;
+  const isHourlySelected = selectedForecast?.kind === 'hourly';
+  const isDailySelected = selectedForecast?.kind === 'daily';
+
+  if (!current && !selectedForecast) return null;
+
+  return (
+    <dl
+      className={`grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4 lg:grid-cols-2 lg:gap-y-4 ${
+        isLightInk ? 'border-white/16' : 'border-slate-900/12'
+      }`}
+    >
+      {isDailySelected ? (
+        <>
+          <div className="min-w-0">
+            <dt className="text-[11px] opacity-65 lg:text-xs">Feels like range</dt>
+            <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+              {formatTemperature(selectedForecast.item.apparentTempMinC, unit)}°–
+              {formatTemperature(selectedForecast.item.apparentTempMaxC, unit)}°{unit}
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[11px] opacity-65 lg:text-xs">Precip chance</dt>
+            <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+              {selectedForecast.item.precipitationProbabilityMax}%
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[11px] opacity-65 lg:text-xs">Max wind</dt>
+            <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+              {selectedForecast.item.windSpeedMaxKmh} km/h
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[11px] opacity-65 lg:text-xs">Daily precip</dt>
+            <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+              {selectedForecast.item.precipitationSumMm} mm
+            </dd>
+          </div>
+        </>
+      ) : isHourlySelected ? (
+        <>
+          <div className="min-w-0">
+            <dt className="text-[11px] opacity-65 lg:text-xs">Feels like</dt>
+            <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+              {formatTemperature(selectedForecast.item.apparentTemperatureC, unit)}°{unit}
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[11px] opacity-65 lg:text-xs">Humidity</dt>
+            <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+              {selectedForecast.item.humidityPercent}%
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[11px] opacity-65 lg:text-xs">Wind</dt>
+            <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+              {selectedForecast.item.windSpeedKmh} km/h {selectedForecast.item.windCompass}
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[11px] opacity-65 lg:text-xs">Precipitation</dt>
+            <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+              {selectedForecast.item.precipitationMm} mm
+            </dd>
+          </div>
+        </>
+      ) : (
+        current && (
+          <>
+            <div className="min-w-0">
+              <dt className="text-[11px] opacity-65 lg:text-xs">Feels like</dt>
+              <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+                {formatTemperature(current.apparentTemperatureC, unit)}°{unit}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-[11px] opacity-65 lg:text-xs">Humidity</dt>
+              <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+                {current.humidityPercent}%
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-[11px] opacity-65 lg:text-xs">Wind</dt>
+              <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+                {current.windSpeedKmh} km/h {current.windCompass}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-[11px] opacity-65 lg:text-xs">Precipitation</dt>
+              <dd className="font-mono-tabular mt-0.5 truncate text-sm font-medium lg:text-base">
+                {current.precipitationMm} mm
+              </dd>
+            </div>
+          </>
+        )
+      )}
+    </dl>
+  );
+}
+
 interface WeatherHUDProps {
   city: CityProfile;
   weather: NormalizedWeatherData | null;
@@ -134,47 +249,28 @@ export function WeatherHUD({
       }}
     >
       <div className="min-w-0 max-w-full lg:pr-1">
-        {/* Editorial atlas kicker — cleanly distinguishes Live Observation vs Forecast Period */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium tracking-wide opacity-75">
-          <span>Living Weather Atlas</span>
-          <span aria-hidden="true">·</span>
-          {isHourlySelected ? (
-            <>
-              <span>
-                Hourly Forecast ({selectedForecast.item.hourLabel}, {selectedForecast.item.dateLabel})
-              </span>
-              <button
-                type="button"
-                onClick={onClearForecastSelection}
-                className="underline underline-offset-4 opacity-90 hover:opacity-100"
-              >
-                Back to live
-              </button>
-            </>
-          ) : isDailySelected ? (
-            <>
-              <span>Daily Forecast ({selectedForecast.item.fullDateLabel})</span>
-              <button
-                type="button"
-                onClick={onClearForecastSelection}
-                className="underline underline-offset-4 opacity-90 hover:opacity-100"
-              >
-                Back to live
-              </button>
-            </>
-          ) : (
-            <span>Live Observation · Open-Meteo</span>
-          )}
-        </div>
+        {/* Compact forecast-period indicator shown only when inspecting a forecast slot */}
+        {(isHourlySelected || isDailySelected) && (
+          <div className="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium tracking-wide opacity-80">
+            <span>
+              {isHourlySelected
+                ? `Hourly · ${selectedForecast.item.hourLabel}, ${selectedForecast.item.dateLabel}`
+                : `Daily · ${selectedForecast.item.fullDateLabel}`}
+            </span>
+            <button
+              type="button"
+              onClick={onClearForecastSelection}
+              className="underline underline-offset-4 opacity-90 hover:opacity-100"
+            >
+              Back to live
+            </button>
+          </div>
+        )}
 
         {/* Primary City Display Headline + subtle Favourite toggle */}
-        <div className="mt-2 flex items-start gap-2.5">
+        <div className="flex items-center gap-2 lg:items-start lg:gap-2.5">
           <h1
-            className="font-display font-semibold tracking-tight text-balance"
-            style={{
-              fontSize: 'clamp(2.4rem, 4.4vw, 4rem)',
-              lineHeight: 1.04,
-            }}
+            className="font-display min-w-0 font-semibold tracking-tight text-balance text-[clamp(2.15rem,9vw,2.85rem)] leading-[1.06] lg:text-[clamp(2.4rem,4.4vw,4rem)] lg:leading-[1.04]"
           >
             {city.name}
           </h1>
@@ -187,7 +283,7 @@ export function WeatherHUD({
                 ? `Remove ${city.name} from favourite cities`
                 : `Save ${city.name} to favourite cities`
             }
-            className="mt-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md opacity-60 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 lg:mt-1.5 lg:h-8 lg:w-8 lg:rounded-md lg:opacity-60"
           >
             <Star
               size={18}
@@ -198,37 +294,39 @@ export function WeatherHUD({
           </button>
         </div>
 
-        {/* Clean unboxed location & local clock metadata */}
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm opacity-80">
-          {city.isCurrentLocation && (
-            <>
-              <span>Current Location</span>
-              <span aria-hidden="true">·</span>
-            </>
-          )}
-          <span>{city.region ? `${city.region}, ${city.country}` : city.country}</span>
-          <span aria-hidden="true">·</span>
-          <span>{dateStr}</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono-tabular">
-            {timeStr}
-            {tzShort ? ` ${tzShort}` : ''}
-          </span>
+        {/* Clean unboxed location & local clock metadata with zero dangling separators */}
+        <div className="mt-2.5 flex flex-col gap-1 text-[13px] opacity-80 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-0.5 sm:text-sm">
+          <div className="flex flex-wrap items-center gap-x-1.5">
+            {city.isCurrentLocation && (
+              <>
+                <span>Current Location</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            <span>{city.region ? `${city.region}, ${city.country}` : city.country}</span>
+          </div>
+          <div className="flex items-center gap-1.5 whitespace-nowrap opacity-85 sm:opacity-100">
+            <span className="hidden sm:inline" aria-hidden="true">·</span>
+            <span>{dateStr}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-tabular">
+              {timeStr}
+              {tzShort ? ` ${tzShort}` : ''}
+            </span>
+          </div>
         </div>
 
         {/* Honest regional artwork disclosure — location stays the searched city */}
         {city.artworkKind === 'regional-fallback' && (
           <p className="mt-2 text-xs opacity-70">
-            {city.artwork.regionalLabel ?? 'Regional miniature view'} · Live weather for {city.name}
+            {city.artwork.regionalLabel ?? 'Regional view'} · Live weather for {city.name}
           </p>
         )}
 
-        {/* Explicit visual-only atmosphere preview disclosure — real data stays untouched */}
+        {/* Concise visual-only atmosphere preview notice */}
         {activePreview && (
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 text-xs opacity-85">
-            <span>
-              Atmosphere preview: {activePreview.label} (visual only · weather readings unchanged)
-            </span>
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs opacity-85">
+            <span>Atmosphere: {activePreview.label} · Preview</span>
             <button
               type="button"
               onClick={onClearPreview}
@@ -267,23 +365,19 @@ export function WeatherHUD({
               }`}
             >
               <RefreshCw size={13} />
-              Retry Open-Meteo
+              Retry
             </button>
           </div>
         ) : (
           <>
-            <div className="flex min-w-0 flex-wrap items-end gap-x-3.5 gap-y-1 lg:pr-1">
+            <div className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-1.5 lg:gap-x-3.5 lg:pr-1">
               <div
-                className="font-display font-normal tracking-tighter tabular-nums"
-                style={{
-                  fontSize: 'clamp(3.75rem, 6.2vw, 5.5rem)',
-                  lineHeight: 0.92,
-                }}
+                className="font-display font-normal tracking-tighter tabular-nums text-[clamp(3.35rem,14vw,4.5rem)] leading-[0.92] lg:text-[clamp(3.75rem,6.2vw,5.5rem)]"
               >
                 {displayTempPrimary}
               </div>
 
-              <div className="pb-1.5">
+              <div className="pb-1 lg:pb-1.5">
                 <div className="flex items-center gap-2 text-base font-semibold">
                   {displayCategory && (
                     <WeatherIcon category={displayCategory} isDay={displayIsDay} size={20} />
@@ -299,7 +393,7 @@ export function WeatherHUD({
                   </div>
                 ) : isHourlySelected ? (
                   <div className="mt-1 text-xs opacity-75 font-mono-tabular">
-                    Forecast at {selectedForecast.item.hourLabel}
+                    {selectedForecast.item.hourLabel}
                     <span aria-hidden="true"> · </span>
                     {selectedForecast.item.precipitationProbability}% precip chance
                   </div>
@@ -315,100 +409,20 @@ export function WeatherHUD({
               </div>
             </div>
 
-            {/* Clean hairline atmospheric metrics strip (reflects live observation or selected forecast) */}
+            {/* Desktop hairline atmospheric metrics strip (mobile renders compact glass strip below artwork) */}
             {(current || selectedForecast) && (
-              <dl
-                className={`mt-6 grid min-w-0 grid-cols-2 gap-x-4 gap-y-4 border-t pt-5 sm:grid-cols-4 lg:grid-cols-2 lg:pr-1 ${
+              <div
+                className={`mt-6 hidden border-t pt-5 lg:block lg:pr-1 ${
                   isLightInk ? 'border-white/16' : 'border-slate-900/12'
                 }`}
               >
-                {isDailySelected ? (
-                  <>
-                    <div>
-                      <dt className="text-xs opacity-65">Feels like range</dt>
-                      <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                        {formatTemperature(selectedForecast.item.apparentTempMinC, unit)}°–
-                        {formatTemperature(selectedForecast.item.apparentTempMaxC, unit)}°{unit}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs opacity-65">Precip chance</dt>
-                      <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                        {selectedForecast.item.precipitationProbabilityMax}%
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs opacity-65">Max wind</dt>
-                      <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                        {selectedForecast.item.windSpeedMaxKmh} km/h
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs opacity-65">Daily precip</dt>
-                      <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                        {selectedForecast.item.precipitationSumMm} mm
-                      </dd>
-                    </div>
-                  </>
-                ) : isHourlySelected ? (
-                  <>
-                    <div>
-                      <dt className="text-xs opacity-65">Feels like</dt>
-                      <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                        {formatTemperature(selectedForecast.item.apparentTemperatureC, unit)}°{unit}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs opacity-65">Humidity</dt>
-                      <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                        {selectedForecast.item.humidityPercent}%
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs opacity-65">Wind</dt>
-                      <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                        {selectedForecast.item.windSpeedKmh} km/h{' '}
-                        {selectedForecast.item.windCompass}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs opacity-65">Precipitation</dt>
-                      <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                        {selectedForecast.item.precipitationMm} mm
-                      </dd>
-                    </div>
-                  </>
-                ) : (
-                  current && (
-                    <>
-                      <div>
-                        <dt className="text-xs opacity-65">Feels like</dt>
-                        <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                          {formatTemperature(current.apparentTemperatureC, unit)}°{unit}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs opacity-65">Humidity</dt>
-                        <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                          {current.humidityPercent}%
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs opacity-65">Wind</dt>
-                        <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                          {current.windSpeedKmh} km/h {current.windCompass}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs opacity-65">Precipitation</dt>
-                        <dd className="font-mono-tabular mt-0.5 text-base font-medium">
-                          {current.precipitationMm} mm
-                        </dd>
-                      </div>
-                    </>
-                  )
-                )}
-              </dl>
+                <WeatherMetricsGrid
+                  weather={weather}
+                  env={env}
+                  unit={unit}
+                  selectedForecast={selectedForecast}
+                />
+              </div>
             )}
           </>
         )}

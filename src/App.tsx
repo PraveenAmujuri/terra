@@ -3,7 +3,7 @@ import { RefreshCw, X } from 'lucide-react';
 import { AtmosphereBar } from './components/AtmosphereBar';
 import { Forecast } from './components/Forecast';
 import { Header } from './components/Header';
-import { WeatherHUD } from './components/WeatherHUD';
+import { WeatherHUD, WeatherMetricsGrid } from './components/WeatherHUD';
 import { Atmosphere } from './features/atmosphere/Atmosphere';
 import {
   TransitionMist,
@@ -21,6 +21,7 @@ import {
   CURATED_CITIES,
 } from './features/cities/cityRegistry';
 import {
+  getGeolocationPermissionState,
   resolveBrowserCurrentLocation,
   resolveInitialBrowserLocationOnce,
 } from './features/cities/citySearch';
@@ -262,12 +263,21 @@ export default function App() {
     [clearTransitionTimers]
   );
 
-  // Initial load + automatic browser geolocation on first launch:
-  // Loads default city weather immediately so UI never stalls behind an unanswered prompt,
-  // while triggering browser geolocation once; if granted, transitions cleanly (or loads
-  // directly if resolved before initial paint); if denied/unavailable, keeps default silently.
+  // Initial load + automatic browser geolocation on launch:
+  // Prioritizes Current Location whenever location permission is granted (or accepted on open)
+  // so the Current Location tab opens directly without flashing London first;
+  // if denied, unavailable, or ignored, falls back to London cleanly.
   useEffect(() => {
     let effectCancelled = false;
+    let fallbackTimerId: number | null = null;
+    let londonFallbackStarted = false;
+
+    const clearFallbackTimer = () => {
+      if (fallbackTimerId !== null) {
+        window.clearTimeout(fallbackTimerId);
+        fallbackTimerId = null;
+      }
+    };
 
     const loadInitialCity = (targetCity: CityProfile, recordDefaultHistory: boolean) => {
       inFlightAbortRef.current?.abort();
@@ -339,24 +349,60 @@ export default function App() {
         });
     };
 
-    loadInitialCity(CURATED_CITIES[0], true);
+    const startLondonFallbackOnce = () => {
+      if (
+        effectCancelled ||
+        londonFallbackStarted ||
+        committedRef.current ||
+        hasUserSelectedCityRef.current
+      ) {
+        return;
+      }
+      londonFallbackStarted = true;
+      loadInitialCity(CURATED_CITIES[0], true);
+    };
 
-    resolveInitialBrowserLocationOnce()
-      .then((geoCity) => {
-        if (effectCancelled || hasUserSelectedCityRef.current) return;
+    const bootstrapInitialCity = async () => {
+      const permissionState = await getGeolocationPermissionState();
+      if (effectCancelled || hasUserSelectedCityRef.current) return;
 
-        if (committedRef.current) {
-          requestCitySwitch(geoCity, { userInitiated: false });
-        } else {
-          loadInitialCity(geoCity, false);
-        }
-      })
-      .catch(() => {
-        // Permission denied, unavailable, or timed out on launch: keep default city silently
-      });
+      // Permission denied or unsupported: immediately load London
+      if (permissionState === 'denied') {
+        startLondonFallbackOnce();
+        return;
+      }
+
+      // If prompt is pending user decision, wait briefly so granting permission opens
+      // directly on Current Location without flashing London, while never stalling forever
+      if (permissionState === 'prompt') {
+        fallbackTimerId = window.setTimeout(() => {
+          startLondonFallbackOnce();
+        }, 3500);
+      }
+
+      resolveInitialBrowserLocationOnce()
+        .then((geoCity) => {
+          clearFallbackTimer();
+          if (effectCancelled || hasUserSelectedCityRef.current) return;
+
+          if (committedRef.current) {
+            requestCitySwitch(geoCity, { userInitiated: false });
+          } else {
+            loadInitialCity(geoCity, false);
+          }
+        })
+        .catch(() => {
+          clearFallbackTimer();
+          // Permission denied, unavailable, or timed out: keep default London silently
+          startLondonFallbackOnce();
+        });
+    };
+
+    void bootstrapInitialCity();
 
     return () => {
       effectCancelled = true;
+      clearFallbackTimer();
       inFlightAbortRef.current?.abort();
       clearTransitionTimers();
     };
@@ -546,7 +592,7 @@ export default function App() {
 
   return (
     <div
-      className="relative flex min-h-screen w-full flex-col justify-between overflow-x-hidden"
+      className="relative flex min-h-screen w-full flex-col justify-between overflow-x-clip"
       style={{
         opacity: initialRevealed ? 1 : 0,
         transition: budget.reducedMotion
@@ -585,7 +631,7 @@ export default function App() {
 
       {/* Primary living atlas stage: HUD — Stationary 3D Miniature City — Forecast */}
       <main
-        className="relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col justify-center gap-8 px-5 py-4 sm:px-8 lg:grid lg:grid-cols-[minmax(220px,265px)_minmax(0,1fr)_minmax(250px,275px)] lg:items-center lg:gap-2 lg:overflow-hidden lg:px-12 lg:py-2 xl:gap-3"
+        className="terra-mobile-stage relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col justify-center gap-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-5 pb-4 sm:gap-6 sm:pl-[max(2rem,env(safe-area-inset-left))] sm:pr-[max(2rem,env(safe-area-inset-right))] lg:grid lg:grid-cols-[minmax(220px,265px)_minmax(0,1fr)_minmax(250px,275px)] lg:items-center lg:gap-2 lg:px-12 lg:py-2 xl:gap-3"
         style={{
           zIndex: 20,
           opacity: stageOpacity,
@@ -624,8 +670,24 @@ export default function App() {
           />
         </div>
 
+        {/* Mobile-only compact glass weather details strip placed cleanly below city artwork */}
+        {(committed.weather?.current || selectedForecast) && (
+          <div
+            className={`terra-mobile-full glass-card relative z-20 order-3 px-4 py-3 lg:hidden ${
+              isLightInk ? 'text-white' : 'text-slate-900'
+            }`}
+          >
+            <WeatherMetricsGrid
+              weather={committed.weather}
+              env={environment}
+              unit={unit}
+              selectedForecast={selectedForecast}
+            />
+          </div>
+        )}
+
         {/* Right column: Frosted-glass interactive Hourly & 7-Day Forecast */}
-        <div className="relative z-20 order-3">
+        <div className="terra-mobile-full relative z-20 order-4 lg:order-3">
           <Forecast
             weather={committed.weather}
             env={environment}
@@ -641,7 +703,7 @@ export default function App() {
       {statusNotice && (
         <div
           role="status"
-          className={`fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-2.5 text-xs shadow-lg backdrop-blur-xl ${
+          className={`fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] left-1/2 z-40 flex w-[min(calc(100vw-1.5rem),28rem)] -translate-x-1/2 items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs shadow-lg backdrop-blur-xl sm:w-auto lg:bottom-24 ${
             isLightInk ? 'text-white' : 'text-slate-900'
           }`}
           style={{
@@ -650,48 +712,46 @@ export default function App() {
             boxShadow: environment.surfaceShadow,
           }}
         >
-          <span className="max-w-[260px] leading-snug sm:max-w-md">
+          <span className="min-w-0 leading-snug sm:max-w-md">
             {statusNotice.kind === 'switch-error'
               ? `Could not load weather for ${statusNotice.city.name}. Keeping ${committed.city.name}.`
               : statusNotice.message}
           </span>
-          <button
-            type="button"
-            onClick={() => {
-              if (statusNotice.kind === 'location-error') {
-                handleRequestCurrentLocation();
-              } else if (statusNotice.city.id === committed.city.id) {
-                handleRefreshLive();
-              } else {
-                requestCitySwitch(statusNotice.city);
-              }
-            }}
-            className="inline-flex shrink-0 items-center gap-1 font-semibold underline underline-offset-4 hover:opacity-80"
-          >
-            <RefreshCw size={12} aria-hidden="true" />
-            Retry
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusNotice(null)}
-            aria-label="Dismiss weather notice"
-            className="shrink-0 opacity-70 hover:opacity-100"
-          >
-            <X size={14} aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (statusNotice.kind === 'location-error') {
+                  handleRequestCurrentLocation();
+                } else if (statusNotice.city.id === committed.city.id) {
+                  handleRefreshLive();
+                } else {
+                  requestCitySwitch(statusNotice.city);
+                }
+              }}
+              className="inline-flex min-h-[32px] shrink-0 items-center gap-1 font-semibold underline underline-offset-4 hover:opacity-80 lg:min-h-0"
+            >
+              <RefreshCw size={12} aria-hidden="true" />
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusNotice(null)}
+              aria-label="Dismiss weather notice"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded opacity-70 hover:opacity-100 lg:h-auto lg:w-auto"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
 
       {/* Bottom control rail: Live weather vs visual-only Atmosphere Preview & °C/°F unit */}
       <AtmosphereBar
-        activeCity={committed.city}
         env={environment}
         activePreviewId={previewPreset?.id ?? null}
         unit={unit}
         isLoading={isRefreshing}
-        isLocatingCurrent={isLocatingCurrent}
-        onSelectCity={requestCitySwitch}
-        onRequestCurrentLocation={handleRequestCurrentLocation}
         onSelectLive={() => setPreviewPreset(null)}
         onSelectPreview={(preset) => setPreviewPreset(preset)}
         onToggleUnit={handleToggleUnit}

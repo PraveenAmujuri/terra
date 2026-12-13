@@ -136,6 +136,30 @@ export async function searchCities(
   return merged.slice(0, 10);
 }
 
+export type GeolocationPermissionState = 'granted' | 'denied' | 'prompt';
+
+/**
+ * Checks the browser's current geolocation permission state without triggering a prompt.
+ * Falls back to 'prompt' if the Permissions API is unavailable.
+ */
+export async function getGeolocationPermissionState(): Promise<GeolocationPermissionState> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return 'denied';
+  }
+  if (!navigator.permissions?.query) {
+    return 'prompt';
+  }
+  try {
+    const status = await navigator.permissions.query({ name: 'geolocation' });
+    if (status.state === 'granted' || status.state === 'denied') {
+      return status.state;
+    }
+    return 'prompt';
+  } catch {
+    return 'prompt';
+  }
+}
+
 let initialAutoGeoPromise: Promise<CityProfile> | null = null;
 
 /**
@@ -161,7 +185,7 @@ export async function resolveBrowserCurrentLocation(): Promise<CityProfile> {
   const position = await new Promise<GeolocationPosition>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, reject, {
       enableHighAccuracy: false,
-      timeout: 10_000,
+      timeout: 8_000,
       maximumAge: 5 * 60 * 1000,
     });
   }).catch((err: GeolocationPositionError) => {
@@ -185,11 +209,13 @@ export async function resolveBrowserCurrentLocation(): Promise<CityProfile> {
   let country = `${latitude.toFixed(2)}°, ${longitude.toFixed(2)}°`;
   let countryCode: string | undefined;
 
+  const revController = new AbortController();
+  const revTimer = window.setTimeout(() => revController.abort(), 3_500);
   try {
     const revUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude.toFixed(
       4
     )}&longitude=${longitude.toFixed(4)}&localityLanguage=en`;
-    const revRes = await fetch(revUrl);
+    const revRes = await fetch(revUrl, { signal: revController.signal });
     if (revRes.ok) {
       const revData = (await revRes.json()) as ReverseGeoResponse;
       const resolvedCity = revData.city || revData.locality || revData.principalSubdivision;
@@ -201,7 +227,9 @@ export async function resolveBrowserCurrentLocation(): Promise<CityProfile> {
       if (revData.countryCode) countryCode = revData.countryCode;
     }
   } catch {
-    // Graceful fallback: keep coordinates + browser timezone if reverse-geocode is blocked
+    // Graceful fallback: keep coordinates + browser timezone if reverse-geocode is blocked or slow
+  } finally {
+    window.clearTimeout(revTimer);
   }
 
   return buildCityFromCurrentLocation({

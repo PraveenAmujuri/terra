@@ -41,7 +41,7 @@ export type RegionalCategory =
   | 'international-urban';
 
 export interface CityArtworkConfig {
-  /** Generated 3D miniature diorama asset path */
+  /** 3D miniature diorama asset path */
   dioramaUrl: string;
   /** Distinguishes dedicated landmark dioramas from reusable regional artwork */
   artworkKind: ArtworkKind;

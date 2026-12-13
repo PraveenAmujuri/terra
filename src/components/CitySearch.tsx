@@ -55,7 +55,7 @@ export function CitySearch({
 
   useEffect(() => {
     if (!isOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
@@ -63,10 +63,10 @@ export function CitySearch({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsOpen(false);
     };
-    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [isOpen]);
@@ -165,89 +165,99 @@ export function CitySearch({
 
   return (
     <div ref={containerRef} className="relative shrink-0">
+      {/* Subtle mobile backdrop when search overlay is open */}
+      {isOpen && (
+        <div
+          aria-hidden="true"
+          onClick={handleClose}
+          className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-[2px] sm:hidden"
+        />
+      )}
+
       {!isOpen ? (
         <button
           type="button"
           onClick={handleOpen}
-          className={`flex h-10 items-center gap-2 rounded-lg border px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 ${
+          className={`glass-menu relative flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-10 sm:min-h-0 sm:min-w-0 sm:px-3.5 ${
             isLightInk
-              ? 'border-white/20 bg-white/10 text-white hover:bg-white/18 focus-visible:outline-white'
-              : 'border-slate-900/15 bg-white/55 text-slate-900 hover:bg-white/80 focus-visible:outline-slate-900'
+              ? 'glass-menu-dark text-white hover:bg-white/14 focus-visible:outline-white'
+              : 'glass-menu-light text-slate-900 hover:bg-white/55 focus-visible:outline-slate-900'
           }`}
           aria-label="Search and discover cities worldwide"
         >
           <Search size={15} strokeWidth={2} aria-hidden="true" />
+          <span className="hidden min-[360px]:inline sm:hidden">Search</span>
           <span className="hidden sm:inline">Search city</span>
         </button>
       ) : (
-        <div
-          className={`flex h-10 w-[min(78vw,340px)] items-center gap-2 rounded-lg border px-3 backdrop-blur-md transition-colors ${
-            isLightInk
-              ? 'border-white/25 bg-slate-950/78 text-white'
-              : 'border-slate-900/20 bg-white/90 text-slate-900'
-          }`}
-        >
-          <Search size={15} className="shrink-0 opacity-65" aria-hidden="true" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={handleInputKeyDown}
-            placeholder="Search any city worldwide..."
-            aria-label="City search query"
-            className="w-full bg-transparent text-sm outline-none placeholder:opacity-55"
-          />
-          {isSearching ? (
-            <Loader2 size={15} className="shrink-0 animate-spin opacity-70" aria-hidden="true" />
-          ) : (
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label="Close city search"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded opacity-70 hover:opacity-100"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-      )}
-
-      {isOpen && (
-        <div
-          className={`absolute right-0 mt-2 w-[min(90vw,380px)] overflow-hidden rounded-xl border shadow-xl backdrop-blur-xl ${
-            isLightInk
-              ? 'border-white/18 bg-slate-950/92 text-slate-100'
-              : 'border-slate-900/12 bg-white/95 text-slate-900'
-          }`}
-          style={{ zIndex: 60 }}
-        >
-          {/* Current Location explicit trigger */}
-          <div className="border-b border-current/10 p-2">
-            <button
-              type="button"
-              onClick={handleUseCurrentLocation}
-              disabled={isLocating}
-              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
-                isLightInk ? 'hover:bg-white/10' : 'hover:bg-slate-900/6'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                {isLocating ? (
-                  <Loader2 size={14} className="animate-spin opacity-75" aria-hidden="true" />
-                ) : (
-                  <Navigation size={14} className="opacity-75" aria-hidden="true" />
-                )}
-                <span>{isLocating ? 'Finding your location…' : 'Use current location'}</span>
-              </span>
-              <span className="text-[11px] opacity-55">Nearby</span>
-            </button>
-            {locationError && (
-              <p className="mt-1 px-2.5 pb-1 text-[11px] text-amber-500 dark:text-amber-300">
-                {locationError}
-              </p>
+        <div className="fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+10px)] z-[60] sm:static sm:inset-auto sm:z-auto">
+          <div
+            className={`glass-menu relative flex h-11 w-full items-center gap-2 rounded-2xl px-3.5 transition-colors sm:h-10 sm:w-[min(78vw,340px)] sm:rounded-xl sm:px-3 ${
+              isLightInk
+                ? 'glass-menu-dark text-white'
+                : 'glass-menu-light text-slate-900'
+            }`}
+          >
+            <Search size={16} className="shrink-0 opacity-70 sm:h-[15px] sm:w-[15px]" aria-hidden="true" />
+            <input
+              ref={inputRef}
+              type="search"
+              enterKeyHint="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={handleInputKeyDown}
+              placeholder="Search any city worldwide..."
+              aria-label="City search query"
+              className="w-full bg-transparent text-base outline-none placeholder:opacity-60 sm:text-sm"
+            />
+            {isSearching ? (
+              <Loader2 size={16} className="shrink-0 animate-spin opacity-70" aria-hidden="true" />
+            ) : (
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Close city search"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg opacity-75 hover:opacity-100 sm:h-6 sm:w-6 sm:rounded"
+              >
+                <X size={16} className="sm:h-3.5 sm:w-3.5" />
+              </button>
             )}
           </div>
+
+          <div
+            className={`glass-menu relative mt-2 w-full rounded-[20px] sm:absolute sm:right-0 sm:w-[min(90vw,380px)] ${
+              isLightInk
+                ? 'glass-menu-dark text-white'
+                : 'glass-menu-light text-slate-900'
+            }`}
+            style={{ zIndex: 60 }}
+          >
+            {/* Current Location explicit trigger */}
+            <div className="border-b border-current/10 p-2">
+              <button
+                type="button"
+                onClick={handleUseCurrentLocation}
+                disabled={isLocating}
+                className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors sm:min-h-0 sm:text-xs ${
+                  isLightInk ? 'hover:bg-white/10' : 'hover:bg-slate-900/6'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  {isLocating ? (
+                    <Loader2 size={15} className="animate-spin opacity-75" aria-hidden="true" />
+                  ) : (
+                    <Navigation size={15} className="opacity-75" aria-hidden="true" />
+                  )}
+                  <span>{isLocating ? 'Finding your location…' : 'Use current location'}</span>
+                </span>
+                <span className="text-xs opacity-55 sm:text-[11px]">Nearby</span>
+              </button>
+              {locationError && (
+                <p className="mt-1 px-2.5 pb-1 text-xs text-amber-500 sm:text-[11px] dark:text-amber-300">
+                  {locationError}
+                </p>
+              )}
+            </div>
 
           {isQueryMode ? (
             /* Live search results mode */
@@ -263,7 +273,7 @@ export function CitySearch({
                   No matching locations found for “{trimmedQuery}”.
                 </div>
               ) : (
-                <ul className="terra-scroll max-h-80 overflow-y-auto py-1.5">
+                <ul className="terra-scroll max-h-[min(60dvh,320px)] overflow-y-auto py-1.5 sm:max-h-80">
                   {results.map((item, idx) => {
                     const isSelected = idx === activeIndex;
                     return (
@@ -272,7 +282,7 @@ export function CitySearch({
                           type="button"
                           onClick={() => handleSelectSuggestion(item)}
                           onMouseEnter={() => setActiveIndex(idx)}
-                          className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors ${
+                          className={`flex min-h-[48px] w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors sm:min-h-0 ${
                             isSelected
                               ? isLightInk
                                 ? 'bg-white/12'
@@ -303,7 +313,7 @@ export function CitySearch({
             </div>
           ) : (
             /* Discovery mode: Favourites, Recently Viewed, and all 8 Curated Dioramas */
-            <div className="terra-scroll max-h-[68vh] overflow-y-auto divide-y divide-current/10">
+            <div className="terra-scroll max-h-[min(65dvh,440px)] overflow-y-auto divide-y divide-current/10 sm:max-h-[68vh]">
               {favourites.length > 0 && (
                 <div className="p-3">
                   <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold opacity-60">
@@ -316,7 +326,7 @@ export function CitySearch({
                         <button
                           type="button"
                           onClick={() => handleSelectSaved(entry)}
-                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                          className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors sm:min-h-0 sm:py-1.5 sm:text-xs ${
                             activeCity.id === entry.id
                               ? isLightInk
                                 ? 'bg-white/14 font-semibold'
@@ -327,7 +337,7 @@ export function CitySearch({
                           }`}
                         >
                           <span className="truncate font-medium">{entry.name}</span>
-                          <span className="shrink-0 truncate text-[11px] opacity-60">
+                          <span className="shrink-0 truncate text-xs opacity-60 sm:text-[11px]">
                             {entry.country}
                           </span>
                         </button>
@@ -343,13 +353,13 @@ export function CitySearch({
                     <Clock size={12} aria-hidden="true" />
                     <span>Recently Viewed</span>
                   </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1.5 px-1">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 px-1">
                     {recentCities.map((entry) => (
                       <button
                         key={entry.id}
                         type="button"
                         onClick={() => handleSelectSaved(entry)}
-                        className="text-xs opacity-80 underline-offset-4 transition-opacity hover:underline hover:opacity-100"
+                        className="min-h-[36px] text-xs opacity-80 underline-offset-4 transition-opacity hover:underline hover:opacity-100 sm:min-h-0"
                       >
                         {entry.name}
                       </button>
@@ -364,14 +374,14 @@ export function CitySearch({
                   <span>Featured Cities</span>
                   <span>{CURATED_CITIES.length} cities</span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-2">
                   {CURATED_CITIES.map((city) => {
                     const isActive = activeCity.id === city.id;
                     const isFav = favouriteIds.has(city.id);
                     return (
                       <div
                         key={city.id}
-                        className={`flex items-center justify-between rounded-lg px-2.5 py-2 transition-colors ${
+                        className={`flex min-h-[46px] items-center justify-between rounded-lg px-2.5 py-2 transition-colors sm:min-h-0 ${
                           isActive
                             ? isLightInk
                               ? 'bg-white/14'
@@ -384,7 +394,7 @@ export function CitySearch({
                         <button
                           type="button"
                           onClick={() => handleSelectCurated(city)}
-                          className="min-w-0 flex-1 text-left"
+                          className="min-w-0 flex-1 py-0.5 text-left"
                         >
                           <div className="truncate text-xs font-medium">{city.name}</div>
                           <div className="truncate text-[11px] opacity-60">{city.country}</div>
@@ -400,10 +410,11 @@ export function CitySearch({
                               ? `Remove ${city.name} from favourites`
                               : `Add ${city.name} to favourites`
                           }
-                          className="ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded opacity-65 transition-opacity hover:opacity-100"
+                          className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-md opacity-65 transition-opacity hover:opacity-100 sm:h-6 sm:w-6 sm:rounded"
                         >
                           <Star
-                            size={12}
+                            size={13}
+                            className="sm:h-3 sm:w-3"
                             fill={isFav ? 'currentColor' : 'none'}
                             aria-hidden="true"
                           />
@@ -415,6 +426,7 @@ export function CitySearch({
               </div>
             </div>
           )}
+          </div>
         </div>
       )}
     </div>

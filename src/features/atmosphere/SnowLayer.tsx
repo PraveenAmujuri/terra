@@ -38,11 +38,11 @@ export function SnowLayer({ env, budget, depthMode }: SnowLayerProps) {
     let rafId = 0;
     let width = window.innerWidth;
     let height = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1.5 : 2);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
@@ -51,7 +51,7 @@ export function SnowLayer({ env, budget, depthMode }: SnowLayerProps) {
     };
 
     resize();
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', resize, { passive: true });
 
     const count = Math.round((depthMode === 'back' ? 85 : 65) * env.snowIntensity * budget.densityScale);
 

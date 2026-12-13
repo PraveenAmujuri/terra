@@ -9,6 +9,18 @@ export interface AnimationBudget {
   densityScale: number;
 }
 
+function computeDensityScale(): number {
+  if (typeof window === 'undefined') return 1;
+  const width = window.innerWidth;
+  const cores = navigator.hardwareConcurrency || 4;
+  let scale = 1;
+  if (width < 480) scale *= 0.48;
+  else if (width < 640) scale *= 0.55;
+  else if (width < 1024) scale *= 0.78;
+  if (cores <= 4) scale *= 0.8;
+  return Math.max(0.38, Math.min(1, scale));
+}
+
 export function useAnimationBudget(): AnimationBudget {
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -20,7 +32,7 @@ export function useAnimationBudget(): AnimationBudget {
     return document.visibilityState !== 'hidden';
   });
 
-  const [densityScale, setDensityScale] = useState<number>(1);
+  const [densityScale, setDensityScale] = useState<number>(() => computeDensityScale());
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -34,23 +46,17 @@ export function useAnimationBudget(): AnimationBudget {
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    const computeScale = () => {
-      const width = window.innerWidth;
-      const cores = navigator.hardwareConcurrency || 4;
-      let scale = 1;
-      if (width < 640) scale *= 0.55;
-      else if (width < 1024) scale *= 0.78;
-      if (cores <= 4) scale *= 0.8;
-      setDensityScale(Math.max(0.4, Math.min(1, scale)));
+    const onResize = () => {
+      const next = computeDensityScale();
+      setDensityScale((prev) => (prev === next ? prev : next));
     };
 
-    computeScale();
-    window.addEventListener('resize', computeScale);
+    window.addEventListener('resize', onResize, { passive: true });
 
     return () => {
       mq.removeEventListener('change', onMotionChange);
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('resize', computeScale);
+      window.removeEventListener('resize', onResize);
     };
   }, []);
 

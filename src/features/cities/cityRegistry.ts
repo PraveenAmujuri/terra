@@ -3,7 +3,7 @@ import { getRegionalAsset, resolveRegionalCategory } from './regionalFallback';
 
 const LONDON_DIORAMA = '/src/assets/images/london_diorama_1797110349270.jpg';
 const BENGALURU_DIORAMA = '/src/assets/images/bengaluru_diorama_1797110350995.jpg';
-const PARIS_DIORAMA = '/assets/aistudio/Untitled_6958446b.png';
+const PARIS_DIORAMA = '/assets/cities/paris-diorama.png';
 const TOKYO_DIORAMA = '/src/assets/images/tokyo_diorama_1797110357134.jpg';
 const VISAKHAPATNAM_DIORAMA = '/src/assets/images/visakhapatnam_diorama_1797162258289.jpg';
 const MUMBAI_DIORAMA = '/src/assets/images/mumbai_diorama_1797162259079.jpg';

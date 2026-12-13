@@ -56,7 +56,11 @@ export async function extractDioramaCutout(
 
     img.onload = () => {
       try {
-        const maxDim = 1024;
+        const isCompactLowPower =
+          typeof window !== 'undefined' &&
+          window.innerWidth < 640 &&
+          (navigator.hardwareConcurrency || 4) <= 4;
+        const maxDim = isCompactLowPower ? 768 : 1024;
         const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
         const w = Math.max(1, Math.round(img.naturalWidth * scale));
         const h = Math.max(1, Math.round(img.naturalHeight * scale));

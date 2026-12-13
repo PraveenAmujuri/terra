@@ -10,14 +10,23 @@
   html,
   body,
   #root {
-    height: 100%;
+    min-height: 100%;
+    min-height: 100dvh;
     margin: 0;
     padding: 0;
     background-color: #0e1726;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
+  button,
+  a,
+  input {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 }
 
@@ -33,12 +42,32 @@
 /* Brand wordmark — masked from the SVG so it inherits the active ink colour. */
 .terra-wordmark {
   display: block;
-  height: 2rem;
+  height: 1.65rem;
   width: auto;
   aspect-ratio: 1453 / 583;
   background-color: currentColor;
   -webkit-mask: url('/assets/brand/terra-wordmark.svg') no-repeat center / contain;
   mask: url('/assets/brand/terra-wordmark.svg') no-repeat center / contain;
+}
+
+@media (min-width: 640px) {
+  .terra-wordmark {
+    height: 2rem;
+  }
+}
+
+/* Safe-area padding utilities for notched mobile devices */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.px-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 /* City artwork stage.
@@ -49,14 +78,62 @@
    between the header and footer, while the empty padding edges may overflow
    invisibly behind the surrounding panels. */
 .city-art {
-  width: 100%;
-  max-width: min(94vw, 620px);
+  flex-shrink: 0;
+  width: min(
+    calc(94vw / var(--city-cw, 1)),
+    calc(46vh / var(--city-ch, 1)),
+    410px
+  );
+  width: min(
+    calc(94vw / var(--city-cw, 1)),
+    calc(46dvh / var(--city-ch, 1)),
+    410px
+  );
+  max-width: calc(100vw + 20px);
   aspect-ratio: 1 / 1;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 640px) and (max-width: 1023px) {
   .city-art {
-    max-width: min(86vw, 700px);
+    width: min(
+      calc(76vw / var(--city-cw, 1)),
+      calc(52vh / var(--city-ch, 1)),
+      520px
+    );
+    width: min(
+      calc(76vw / var(--city-cw, 1)),
+      calc(52dvh / var(--city-ch, 1)),
+      520px
+    );
+    max-width: calc(100vw + 24px);
+  }
+}
+
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 540px) {
+  .city-art {
+    width: min(
+      calc(48vw / var(--city-cw, 1)),
+      calc(74vh / var(--city-ch, 1)),
+      360px
+    );
+    width: min(
+      calc(48vw / var(--city-cw, 1)),
+      calc(74dvh / var(--city-ch, 1)),
+      360px
+    );
+    max-width: 52vw;
+  }
+
+  .terra-mobile-stage {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.95fr) minmax(0, 1.05fr);
+    align-items: center;
+    column-gap: 1.25rem;
+    row-gap: 0.75rem;
+  }
+
+  .terra-mobile-stage > .terra-mobile-full {
+    grid-column: 1 / -1;
   }
 }
 
@@ -246,6 +323,17 @@
   border-radius: 9999px;
 }
 
+/* Clean touch-scroll rails without visible scrollbar chrome on mobile */
+.terra-rail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.terra-rail::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes terraTransitionMistA {
   0% {
     transform: translate3d(-4%, 0.5%, 0) scale(1);
@@ -291,8 +379,8 @@
 }
 
 .glass-card {
-  width: 240px;
-  height: 360px;
+  width: 100%;
+  height: auto;
   background: rgba(255, 255, 255, 0.05);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -305,6 +393,13 @@
     inset 0 0 0px 0px rgba(255, 255, 255, 0);
   position: relative;
   overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .glass-card {
+    width: 240px;
+    height: 360px;
+  }
 }
 
 .glass-card::before {
@@ -338,4 +433,61 @@
   );
   pointer-events: none;
 }
+
+.glass-menu {
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.glass-menu-dark {
+  background: rgba(12, 20, 36, 0.38);
+}
+
+.glass-menu-light {
+  background: rgba(255, 255, 255, 0.38);
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 12px 36px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.glass-menu::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.8),
+    transparent
+  );
+  pointer-events: none;
+}
+
+.glass-menu::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 100%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.75),
+    transparent,
+    rgba(255, 255, 255, 0.25)
+  );
+  pointer-events: none;
+}
+
 

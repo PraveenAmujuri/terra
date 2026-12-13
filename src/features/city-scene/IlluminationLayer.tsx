@@ -19,7 +19,7 @@ export function IlluminationLayer({
 }: IlluminationLayerProps) {
   return (
     <div
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="pointer-events-none absolute inset-0"
       aria-hidden="true"
     >
       {/* Rain-slicked wet road specular sheen */}
