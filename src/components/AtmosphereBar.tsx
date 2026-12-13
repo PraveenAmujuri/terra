@@ -14,7 +14,9 @@ interface AtmosphereBarProps {
   activePreviewId: string | null;
   unit: TemperatureUnit;
   isLoading: boolean;
+  isLocatingCurrent?: boolean;
   onSelectCity: (city: CityProfile) => void;
+  onRequestCurrentLocation: () => void;
   onSelectLive: () => void;
   onSelectPreview: (preset: AtmospherePreviewPreset) => void;
   onToggleUnit: (unit: TemperatureUnit) => void;
@@ -27,13 +29,16 @@ export function AtmosphereBar({
   activePreviewId,
   unit,
   isLoading,
+  isLocatingCurrent = false,
   onSelectCity,
+  onRequestCurrentLocation,
   onSelectLive,
   onSelectPreview,
   onToggleUnit,
   onRefreshLive,
 }: AtmosphereBarProps) {
   const isLightInk = env.inkTone === 'light';
+  const isCurrentLocationActive = Boolean(activeCity.isCurrentLocation);
 
   return (
     <footer
@@ -45,7 +50,7 @@ export function AtmosphereBar({
       {/* Mobile-only curated city switcher */}
       <div className="terra-scroll mb-3 flex items-center gap-4 overflow-x-auto pb-1 md:hidden">
         {CURATED_CITIES.map((city) => {
-          const isActive = activeCity.id === city.id;
+          const isActive = !isCurrentLocationActive && activeCity.id === city.id;
           return (
             <button
               key={city.id}
@@ -63,6 +68,23 @@ export function AtmosphereBar({
             </button>
           );
         })}
+
+        <button
+          type="button"
+          onClick={onRequestCurrentLocation}
+          disabled={isLocatingCurrent}
+          className={`border-b-2 pb-1 text-sm whitespace-nowrap shrink-0 transition-opacity ${
+            isCurrentLocationActive
+              ? isLightInk
+                ? 'border-white font-semibold opacity-100'
+                : 'border-slate-900 font-semibold opacity-100'
+              : isLocatingCurrent
+                ? 'border-transparent opacity-45'
+                : 'border-transparent opacity-65'
+          }`}
+        >
+          Current Location
+        </button>
       </div>
 
       {/* Main bottom control rail: Live Atmosphere vs Visual-Only Preview + Unit toggle */}

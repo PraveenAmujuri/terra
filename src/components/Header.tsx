@@ -12,10 +12,12 @@ interface HeaderProps {
   env: EnvironmentProfile;
   favourites: SavedCityEntry[];
   recentCities: SavedCityEntry[];
+  isLocatingCurrent?: boolean;
   onSelectCuratedCity: (city: CityProfile) => void;
   onSelectSuggestion: (suggestion: GeocodingSuggestion) => void;
   onSelectSavedCity: (entry: SavedCityEntry) => void;
   onSelectCurrentLocation: (city: CityProfile) => void;
+  onRequestCurrentLocation: () => void;
   onToggleFavouriteCity: (city: CityProfile) => void;
 }
 
@@ -24,14 +26,17 @@ export function Header({
   env,
   favourites,
   recentCities,
+  isLocatingCurrent = false,
   onSelectCuratedCity,
   onSelectSuggestion,
   onSelectSavedCity,
   onSelectCurrentLocation,
+  onRequestCurrentLocation,
   onToggleFavouriteCity,
 }: HeaderProps) {
   const isLightInk = env.inkTone === 'light';
   const navCities = getPrimaryNavCities();
+  const isCurrentLocationActive = Boolean(activeCity.isCurrentLocation);
 
   return (
     <header
@@ -56,7 +61,7 @@ export function Header({
         className="hidden md:flex items-center gap-7 text-sm font-medium"
       >
         {navCities.map((city) => {
-          const isActive = activeCity.id === city.id;
+          const isActive = !isCurrentLocationActive && activeCity.id === city.id;
           return (
             <button
               key={city.id}
@@ -79,6 +84,30 @@ export function Header({
             </button>
           );
         })}
+
+        <button
+          type="button"
+          onClick={onRequestCurrentLocation}
+          disabled={isLocatingCurrent}
+          aria-current={isCurrentLocationActive ? 'page' : undefined}
+          className={`relative py-1.5 whitespace-nowrap shrink-0 transition-opacity duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 ${
+            isCurrentLocationActive
+              ? 'opacity-100 font-semibold'
+              : isLocatingCurrent
+                ? 'opacity-45 cursor-wait'
+                : 'opacity-65 hover:opacity-100'
+          }`}
+        >
+          Current Location
+          {isCurrentLocationActive && (
+            <span
+              aria-hidden="true"
+              className={`absolute right-0 bottom-0 left-0 h-[1.5px] ${
+                isLightInk ? 'bg-white' : 'bg-slate-900'
+              }`}
+            />
+          )}
+        </button>
       </nav>
 
       {/* Zone 3: City Discovery & Search primary action */}

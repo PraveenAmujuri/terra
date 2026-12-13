@@ -136,8 +136,21 @@ export async function searchCities(
   return merged.slice(0, 10);
 }
 
+let initialAutoGeoPromise: Promise<CityProfile> | null = null;
+
 /**
- * Requests explicit user browser geolocation and resolves the coordinates into a CityProfile.
+ * Triggers browser geolocation at most once per page session for initial launch,
+ * preventing duplicate prompts under React StrictMode remounts or re-renders.
+ */
+export function resolveInitialBrowserLocationOnce(): Promise<CityProfile> {
+  if (!initialAutoGeoPromise) {
+    initialAutoGeoPromise = resolveBrowserCurrentLocation();
+  }
+  return initialAutoGeoPromise;
+}
+
+/**
+ * Requests browser geolocation and resolves the coordinates into a CityProfile.
  * Uses free client-side reverse geocoding with graceful fallback if unavailable.
  */
 export async function resolveBrowserCurrentLocation(): Promise<CityProfile> {
@@ -153,7 +166,7 @@ export async function resolveBrowserCurrentLocation(): Promise<CityProfile> {
     });
   }).catch((err: GeolocationPositionError) => {
     if (err.code === 1) {
-      throw new Error('Location access was denied. You can search for your city manually.');
+      throw new Error('Location access is needed to show weather for your current location.');
     }
     if (err.code === 2) {
       throw new Error('Unable to determine your current position right now.');

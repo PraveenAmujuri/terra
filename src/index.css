@@ -13,6 +13,7 @@
     height: 100%;
     margin: 0;
     padding: 0;
+    background-color: #0e1726;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -245,6 +246,34 @@
   border-radius: 9999px;
 }
 
+@keyframes terraTransitionMistA {
+  0% {
+    transform: translate3d(-4%, 0.5%, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(5%, -0.8%, 0) scale(1.04);
+  }
+}
+
+@keyframes terraTransitionMistB {
+  0% {
+    transform: translate3d(4%, -0.5%, 0) scale(1.02);
+  }
+  100% {
+    transform: translate3d(-5%, 0.8%, 0) scale(0.98);
+  }
+}
+
+.terra-transition-mist-a {
+  will-change: transform;
+  animation: terraTransitionMistA 2.2s ease-in-out infinite alternate;
+}
+
+.terra-transition-mist-b {
+  will-change: transform;
+  animation: terraTransitionMistB 2.8s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .terra-cloud-drift,
   .terra-sun-pulse,
@@ -254,7 +283,9 @@
   .terra-fog-drift-b,
   .terra-canopy-sway,
   .terra-wet-sheen,
-  .terra-beacon-pulse {
+  .terra-beacon-pulse,
+  .terra-transition-mist-a,
+  .terra-transition-mist-b {
     animation: none !important;
   }
 }

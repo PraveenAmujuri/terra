@@ -18,40 +18,58 @@ interface CitySceneProps {
   env: EnvironmentProfile;
   budget: AnimationBudget;
   lightningFlash: number;
+  cutout?: DioramaCutoutResult;
 }
 
-export function CityScene({ city, env, budget, lightningFlash }: CitySceneProps) {
+export function CityScene({
+  city,
+  env,
+  budget,
+  lightningFlash,
+  cutout: providedCutout,
+}: CitySceneProps) {
   const rawUrl = city.artwork.dioramaUrl;
-  const [cutout, setCutout] = useState<DioramaCutoutResult>(
-    () => getCachedCutout(rawUrl) ?? { url: rawUrl, transform: IDENTITY_TRANSFORM }
+  const [internalCutout, setInternalCutout] = useState<DioramaCutoutResult>(
+    () => providedCutout ?? getCachedCutout(rawUrl) ?? { url: rawUrl, transform: IDENTITY_TRANSFORM }
   );
-  const [isMatted, setIsMatted] = useState<boolean>(() => Boolean(getCachedCutout(rawUrl)));
+  const [internalMatted, setInternalMatted] = useState<boolean>(
+    () => Boolean(providedCutout ?? getCachedCutout(rawUrl))
+  );
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     setLoadError(false);
-    const cached = getCachedCutout(rawUrl);
-    if (cached) {
-      setCutout(cached);
-      setIsMatted(true);
+    if (providedCutout) {
+      setInternalCutout(providedCutout);
+      setInternalMatted(true);
       return;
     }
 
-    setCutout({ url: rawUrl, transform: IDENTITY_TRANSFORM });
-    setIsMatted(false);
+    const cached = getCachedCutout(rawUrl);
+    if (cached) {
+      setInternalCutout(cached);
+      setInternalMatted(true);
+      return;
+    }
+
+    setInternalCutout({ url: rawUrl, transform: IDENTITY_TRANSFORM });
+    setInternalMatted(false);
 
     let cancelled = false;
     extractDioramaCutout(rawUrl, city.artwork.latticeSkyCutoffY ?? 0.35).then((result) => {
       if (!cancelled) {
-        setCutout(result);
-        setIsMatted(true);
+        setInternalCutout(result);
+        setInternalMatted(true);
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [rawUrl, city.artwork.latticeSkyCutoffY]);
+  }, [providedCutout, rawUrl, city.artwork.latticeSkyCutoffY]);
+
+  const cutout = providedCutout ?? internalCutout;
+  const isMatted = providedCutout ? true : internalMatted;
 
   // Combine atmospheric color grading with synchronized thunderstorm lightning flash boost
   const lightningBoost = lightningFlash > 0.05

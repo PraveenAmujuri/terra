@@ -345,8 +345,46 @@ export async function extractDioramaCutout(
     };
 
     img.src = imageUrl;
+  }).finally(() => {
+    inflightCache.delete(imageUrl);
   });
 
   inflightCache.set(imageUrl, job);
   return job;
+}
+
+const decodedUrlCache = new Set<string>();
+
+/**
+ * Extracts (or reuses cached) transparent diorama cutout and pre-decodes the
+ * resulting image bitmap so swapping cities paints cleanly in a single frame.
+ */
+export async function prepareDioramaCutout(
+  imageUrl: string,
+  latticeSkyCutoffY = 0.35
+): Promise<DioramaCutoutResult> {
+  const result = await extractDioramaCutout(imageUrl, latticeSkyCutoffY);
+  if (decodedUrlCache.has(result.url)) {
+    return result;
+  }
+
+  await new Promise<void>((resolve) => {
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => undefined).finally(() => {
+          decodedUrlCache.add(result.url);
+          resolve();
+        });
+      } else {
+        decodedUrlCache.add(result.url);
+        resolve();
+      }
+    };
+    img.onerror = () => resolve();
+    img.src = result.url;
+  });
+
+  return result;
 }

@@ -39,8 +39,10 @@ export function RainLayer({ env, budget, depthMode }: RainLayerProps) {
     if (!ctx) return;
 
     if (env.rainIntensity <= 0.01) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      return;
+      const clearTimer = window.setTimeout(() => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }, 1050);
+      return () => window.clearTimeout(clearTimer);
     }
 
     let rafId = 0;
