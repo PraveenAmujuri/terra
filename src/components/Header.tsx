@@ -44,10 +44,10 @@ export function Header({
       <button
         type="button"
         onClick={() => onSelectCuratedCity(CURATED_CITIES[0])}
-        className="font-display text-2xl font-semibold tracking-tight whitespace-nowrap shrink-0 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4"
+        className="flex shrink-0 items-center transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4"
         aria-label="Terra — return to London"
       >
-        Terra
+        <span className="terra-wordmark" aria-hidden="true" />
       </button>
 
       {/* Zone 2: Clean uncrowded primary city navigation links */}

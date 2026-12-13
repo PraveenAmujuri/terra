@@ -16,6 +16,13 @@ export interface DioramaTransform {
 export interface DioramaCutoutResult {
   url: string;
   transform: DioramaTransform;
+  /**
+   * Fraction (0–1) of the square cutout that is actually occupied by the
+   * opaque diorama. The matted canvas keeps symmetric transparent breathing
+   * room around the island; knowing the real bounds lets the scene size the
+   * visible artwork to the stage instead of the padded square.
+   */
+  contentBox?: { width: number; height: number };
 }
 
 export const IDENTITY_TRANSFORM: DioramaTransform = {
@@ -258,6 +265,7 @@ export async function extractDioramaCutout(
         // fills the stage generously with balanced breathing room on all sides
         let outputCanvas: HTMLCanvasElement = canvas;
         let transform: DioramaTransform = IDENTITY_TRANSFORM;
+        let contentBox: DioramaCutoutResult['contentBox'];
 
         if (maxX >= minX && maxY >= minY) {
           const finalDim = maxDim;
@@ -304,6 +312,10 @@ export async function extractDioramaCutout(
               scaleX: (w * fitScale) / finalDim,
               scaleY: (h * fitScale) / finalDim,
             };
+            contentBox = {
+              width: scaledW / finalDim,
+              height: scaledH / finalDim,
+            };
           }
         }
 
@@ -311,12 +323,12 @@ export async function extractDioramaCutout(
           (blob) => {
             if (blob) {
               const objectUrl = URL.createObjectURL(blob);
-              const result: DioramaCutoutResult = { url: objectUrl, transform };
+              const result: DioramaCutoutResult = { url: objectUrl, transform, contentBox };
               cutoutCache.set(imageUrl, result);
               resolve(result);
             } else {
               const fallbackDataUrl = outputCanvas.toDataURL('image/png');
-              const result: DioramaCutoutResult = { url: fallbackDataUrl, transform };
+              const result: DioramaCutoutResult = { url: fallbackDataUrl, transform, contentBox };
               cutoutCache.set(imageUrl, result);
               resolve(result);
             }

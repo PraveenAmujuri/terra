@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { CityProfile } from '../cities/cityMetadata';
 import type { EnvironmentProfile } from '../weather/environmentMapper';
 import type { AnimationBudget } from '../atmosphere/useAnimationBudget';
@@ -59,6 +60,17 @@ export function CityScene({ city, env, budget, lightningFlash }: CitySceneProps)
 
   const combinedFilter = `${env.cityFilter}${lightningBoost} ${env.islandShadow}`;
 
+  // Real bounds of the opaque diorama inside the square cutout (defaults to the
+  // whole canvas when the matte is unavailable or still in flight).
+  const contentWidth = cutout.contentBox?.width ?? 1;
+  const contentHeight = cutout.contentBox?.height ?? 1;
+
+  const artStyle = {
+    '--city-cw': contentWidth,
+    '--city-ch': contentHeight,
+    transition: 'opacity 600ms cubic-bezier(0.22, 1, 0.36, 1)',
+  } as CSSProperties;
+
   return (
     <div
       className="relative mx-auto flex w-full select-none items-center justify-center"
@@ -66,12 +78,7 @@ export function CityScene({ city, env, budget, lightningFlash }: CitySceneProps)
       aria-label={`Stationary 3D miniature diorama of ${city.name}, ${city.country}`}
     >
       {/* Stationary 1:1 miniature diorama container — no rotation, zoom, or dragging */}
-      <div
-        className="relative aspect-square w-full max-w-[min(94vw,560px)] sm:max-w-[min(82vw,640px)] lg:max-w-[min(100%,84vh,720px)] xl:max-w-[min(100%,86vh,780px)]"
-        style={{
-          transition: 'opacity 600ms cubic-bezier(0.22, 1, 0.36, 1)',
-        }}
-      >
+      <div className="city-art relative" style={artStyle}>
         {!loadError ? (
           <div
             className="relative h-full w-full"
@@ -119,7 +126,7 @@ export function CityScene({ city, env, budget, lightningFlash }: CitySceneProps)
           </div>
         ) : (
           <div
-            className="flex h-full w-full flex-col items-center justify-center rounded-2xl border p-8 text-center"
+            className="absolute inset-0 m-auto flex h-full max-h-[420px] w-full max-w-[420px] flex-col items-center justify-center rounded-2xl border p-8 text-center"
             style={{
               backgroundColor: env.surfaceBg,
               borderColor: env.surfaceBorder,

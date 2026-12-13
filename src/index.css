@@ -29,6 +29,57 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Brand wordmark — masked from the SVG so it inherits the active ink colour. */
+.terra-wordmark {
+  display: block;
+  height: 2rem;
+  width: auto;
+  aspect-ratio: 1453 / 583;
+  background-color: currentColor;
+  -webkit-mask: url('/assets/brand/terra-wordmark.svg') no-repeat center / contain;
+  mask: url('/assets/brand/terra-wordmark.svg') no-repeat center / contain;
+}
+
+/* City artwork stage.
+   The matted cutout is a square PNG with transparent breathing room around the
+   diorama, so sizing the square to the stage leaves the island noticeably
+   smaller than the available space. Size the box from the real island bounds
+   (--city-cw / --city-ch, set per artwork) so the visible city fills the drop
+   between the header and footer, while the empty padding edges may overflow
+   invisibly behind the surrounding panels. */
+.city-art {
+  width: 100%;
+  max-width: min(94vw, 620px);
+  aspect-ratio: 1 / 1;
+}
+
+@media (min-width: 640px) {
+  .city-art {
+    max-width: min(86vw, 700px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .city-art {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: none;
+    width: calc(100% + 120px);
+    width: min(
+      calc((100vh - 168px) / var(--city-ch, 1)),
+      calc((100% + 120px) / var(--city-cw, 1)),
+      1180px
+    );
+    width: min(
+      calc((100dvh - 168px) / var(--city-ch, 1)),
+      calc((100% + 120px) / var(--city-cw, 1)),
+      1180px
+    );
+  }
+}
+
 /* Atmospheric animations — compositor-only transform & opacity */
 @keyframes terraCloudDrift {
   0% {

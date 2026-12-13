@@ -227,7 +227,7 @@ export default function App() {
 
       {/* Primary living atlas stage: HUD — Stationary 3D Miniature City — Forecast */}
       <main
-        className="relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col justify-center gap-8 px-5 py-4 sm:px-8 lg:grid lg:grid-cols-[minmax(220px,265px)_minmax(0,1fr)_minmax(250px,275px)] lg:items-center lg:gap-2 lg:px-6 lg:py-2 xl:gap-3 xl:px-8"
+        className="relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col justify-center gap-8 px-5 py-4 sm:px-8 lg:grid lg:grid-cols-[minmax(220px,265px)_minmax(0,1fr)_minmax(250px,275px)] lg:items-center lg:gap-2 lg:overflow-hidden lg:px-12 lg:py-2 xl:gap-3"
         style={{ zIndex: 20 }}
       >
         {/* Left column: Floating editorial typography over continuous atmosphere */}
